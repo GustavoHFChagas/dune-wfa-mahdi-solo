@@ -3,6 +3,7 @@ import {
   BookOpen,
   Compass,
   Dices,
+  RotateCcw,
   Swords,
   Undo2,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import type { GameController } from '../../controllers/game_controller';
 import type { GameSession, WizardFlowId } from '../../models/game';
 import { BotTurnTab } from './components/BotTurnTab';
 import { CombatSpiceTab } from './components/CombatSpiceTab';
+import { SietchIcon } from './components/DuneIcons';
 import { RoundTab } from './components/RoundTab';
 import { RulesSettingsTab } from './components/RulesSettingsTab';
 
@@ -31,6 +33,7 @@ export function App({ controller }: AppProps) {
   const [activeTab, setActiveTab] = useState<MainTab>('ROUND');
   const [wizardFlow, setWizardFlow] = useState<WizardFlowId>('A_LEADERSHIP_STRATEGY');
   const [wizardNodeId, setWizardNodeId] = useState<string>('a1-start');
+  const [confirmHeaderReset, setConfirmHeaderReset] = useState<boolean>(false);
 
   useEffect(() => {
     void controller.loadOrCreateSession().then(setSession);
@@ -84,7 +87,8 @@ export function App({ controller }: AppProps) {
                 Round {session.round}
               </h1>
               {session.targetSietchCard && (
-                <span className="rounded-md border border-red-800/60 bg-red-950/60 px-2 py-0.5 text-[11px] font-semibold text-red-200">
+                <span className="inline-flex items-center gap-1 rounded-md border border-red-800/60 bg-red-950/60 px-2 py-0.5 text-[11px] font-semibold text-red-200">
+                  <SietchIcon className="h-3.5 w-3.5 text-red-400" />
                   [TS] {SIETCH_LABELS[session.targetSietchCard.targetSietch]}
                 </span>
               )}
@@ -136,6 +140,43 @@ export function App({ controller }: AppProps) {
               <Undo2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Undo</span>
             </button>
+
+            {!confirmHeaderReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmHeaderReset(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-red-900/70 bg-red-950/50 px-2.5 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-900/60"
+                title="Começar novo jogo"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Novo Jogo</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 rounded-xl border border-red-700 bg-red-950/90 px-2 py-1">
+                <span className="text-[11px] font-semibold text-red-100">
+                  Resetar?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmHeaderReset(false);
+                    setUndoStack([]);
+                    setActiveTab('ROUND');
+                    void controller.resetSession().then(setSession);
+                  }}
+                  className="rounded-lg bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-red-500"
+                >
+                  Sim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmHeaderReset(false)}
+                  className="rounded-lg bg-stone-800 px-2 py-0.5 text-[11px] font-semibold text-stone-200 hover:bg-stone-700"
+                >
+                  Não
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

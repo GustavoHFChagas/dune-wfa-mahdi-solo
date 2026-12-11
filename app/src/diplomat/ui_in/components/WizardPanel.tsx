@@ -1,8 +1,41 @@
 import { useState } from 'react';
-import { ArrowLeft, Compass, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Compass, RotateCcw, Swords } from 'lucide-react';
 import { WIZARD_FLOW_LABELS } from '../../../adapters/labels_adapter';
 import type { GameController } from '../../../controllers/game_controller';
 import type { WizardFlowId } from '../../../models/game';
+import {
+  DeploymentIcon,
+  HarvesterIcon,
+  HouseIcon,
+  MentatIcon,
+  OrnithopterIcon,
+  StrategyIcon,
+} from './DuneIcons';
+
+function WizardFlowIcon({
+  flow,
+  className = 'h-3.5 w-3.5',
+}: {
+  readonly flow: WizardFlowId;
+  readonly className?: string;
+}) {
+  switch (flow) {
+    case '1A_HARVESTERS':
+      return <HarvesterIcon className={className} />;
+    case '1B_AIR_VEHICLES':
+      return <OrnithopterIcon className={className} />;
+    case 'A_LEADERSHIP_STRATEGY':
+      return <StrategyIcon className={className} />;
+    case 'B_DEPLOYMENT':
+      return <DeploymentIcon className={className} />;
+    case 'C_MENTAT':
+      return <MentatIcon className={className} />;
+    case 'D_HOUSE':
+      return <HouseIcon className={className} />;
+    case 'E_COMBAT':
+      return <Swords className={className} />;
+  }
+}
 
 interface WizardPanelProps {
   readonly controller: GameController;
@@ -93,12 +126,13 @@ export function WizardPanel({
               key={flow}
               type="button"
               onClick={() => handleFlowChange(flow)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 selected
-                  ? 'bg-amber-600 text-stone-950'
+                  ? 'bg-amber-600 text-stone-950 font-semibold'
                   : 'border border-stone-800 bg-stone-950/70 text-stone-300 hover:border-amber-700/60'
               }`}
             >
+              <WizardFlowIcon flow={flow} className="h-3.5 w-3.5 shrink-0" />
               {WIZARD_FLOW_LABELS[flow]}
             </button>
           );

@@ -1,12 +1,18 @@
 import {
   AlertTriangle,
   ChevronRight,
-  Crosshair,
-  Flame,
   Layers,
   MapPin,
   RefreshCw,
 } from 'lucide-react';
+import {
+  CarryallIcon,
+  HarvesterIcon,
+  ImperiumFactionIcon,
+  OrnithopterIcon,
+  SietchIcon,
+  SpiceIcon,
+} from './DuneIcons';
 import {
   IMPERIUM_FACTION_LABELS,
   PHASE_LABELS,
@@ -204,7 +210,7 @@ export function RoundTab({
 
           <div className="rounded-xl border border-red-800/50 bg-stone-950/70 p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-red-400">
-              <Crosshair className="h-3.5 w-3.5" />
+              <SietchIcon className="h-4 w-4" />
               Target Sietch [TS]
             </div>
             <p className="text-base font-bold text-red-100">
@@ -253,7 +259,7 @@ export function RoundTab({
       <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-amber-400">
-            <Flame className="h-4 w-4" />
+            <SpiceIcon className="h-5 w-5" />
             <h2 className="text-sm font-semibold uppercase tracking-wider">
               The Spice Must Flow
             </h2>
@@ -261,12 +267,13 @@ export function RoundTab({
           <button
             type="button"
             onClick={onToggleSpiceReserve}
-            className={`rounded-lg px-2.5 py-1 text-xs font-semibold border transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border transition ${
               session.spiceReserve === 1
                 ? 'border-amber-500 bg-amber-600/20 text-amber-200'
                 : 'border-stone-700 bg-stone-950 text-stone-400'
             }`}
           >
+            <SpiceIcon className="h-3.5 w-3.5" />
             Spice Reserve: {session.spiceReserve}/1
           </button>
         </div>
@@ -277,20 +284,23 @@ export function RoundTab({
             <p className="text-lg font-bold text-amber-300">{stats.availableDice}</p>
             <p className="text-[10px] text-stone-500">({stats.lockedDice} trav.)</p>
           </div>
-          <div>
-            <p className="text-[11px] text-stone-400">Harvesters</p>
+          <div className="flex flex-col items-center">
+            <HarvesterIcon className="h-4 w-4 text-amber-400 mb-0.5" />
+            <p className="text-[10px] text-stone-400">Harvesters</p>
             <p className="text-lg font-bold text-amber-100">
               {stats.activeRow.harvesters}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] text-stone-400">Ornithopters</p>
+          <div className="flex flex-col items-center">
+            <OrnithopterIcon className="h-4 w-4 text-amber-400 mb-0.5" />
+            <p className="text-[10px] text-stone-400">Ornithopters</p>
             <p className="text-lg font-bold text-amber-100">
               {stats.activeRow.ornithopters}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] text-stone-400">Carryalls</p>
+          <div className="flex flex-col items-center">
+            <CarryallIcon className="h-4 w-4 text-amber-400 mb-0.5" />
+            <p className="text-[10px] text-stone-400">Carryalls</p>
             <p className="text-lg font-bold text-amber-100">
               {stats.activeRow.carryalls}
             </p>
@@ -302,8 +312,9 @@ export function RoundTab({
           <div className="grid grid-cols-4 gap-2 text-[11px] font-semibold uppercase text-stone-400 px-1">
             <span>Passo (Dados/H/O/C)</span>
             {IMPERIUM_FACTIONS.map((f) => (
-              <span key={f} className="text-center">
-                {IMPERIUM_FACTION_LABELS[f].name}
+              <span key={f} className="inline-flex items-center justify-center gap-1 text-center">
+                <ImperiumFactionIcon faction={f} className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{IMPERIUM_FACTION_LABELS[f].name}</span>
               </span>
             ))}
           </div>
@@ -367,12 +378,13 @@ export function RoundTab({
                   key={faction}
                   type="button"
                   onClick={() => onToggleBan(faction)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
                     active
                       ? 'border-red-500 bg-red-950/80 text-red-200'
                       : 'border-stone-800 bg-stone-950 text-stone-400 hover:border-stone-700'
                   }`}
                 >
+                  <ImperiumFactionIcon faction={faction} className="h-3.5 w-3.5" />
                   {IMPERIUM_FACTION_LABELS[faction].name}: {active ? 'ATIVO' : 'Inativo'}
                 </button>
               );

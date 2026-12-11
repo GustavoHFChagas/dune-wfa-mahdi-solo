@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Flame, Shield, Swords } from 'lucide-react';
+import { Shield, Swords } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
 import type { GameSession, LegionComposition } from '../../../models/game';
+import { SpiceIcon } from './DuneIcons';
 
 interface CombatSpiceTabProps {
   readonly controller: GameController;
@@ -333,7 +334,7 @@ export function CombatSpiceTab({
       {/* Otimizador de Especiaria (Fase 4) */}
       <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
         <div className="flex items-center gap-2 text-amber-400">
-          <Flame className="h-5 w-5" />
+          <SpiceIcon className="h-5 w-5" />
           <h2 className="text-sm font-semibold uppercase tracking-wider">
             Fase 4 · Otimizador de Spice Harvesting
           </h2>

@@ -6,6 +6,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
+import { ActionDieFaceIcon } from './DuneIcons';
 import {
   ACTION_DIE_LABELS,
   LEADER_LABELS,
@@ -112,23 +113,28 @@ export function BotTurnTab({
         </button>
 
         {session.lastRolledDie && (
-          <div className="rounded-xl border border-amber-600/50 bg-amber-950/40 p-3 space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs uppercase font-semibold text-amber-400">
-                Último dado gasto pelo Bot
-              </span>
-              {session.lastRollRerolls > 0 && (
-                <span className="text-[11px] rounded bg-amber-800/60 px-2 py-0.5 text-amber-100">
-                  {session.lastRollRerolls} reroll(s) por 3 iguais
-                </span>
-              )}
+          <div className="rounded-xl border border-amber-600/50 bg-gradient-to-br from-amber-950/60 via-stone-950/80 to-red-950/40 p-3.5 flex items-start gap-3">
+            <div className="h-12 w-12 shrink-0 rounded-xl border border-amber-500/60 bg-stone-950/90 flex items-center justify-center text-amber-400 shadow-inner">
+              <ActionDieFaceIcon face={session.lastRolledDie} className="h-7 w-7" />
             </div>
-            <p className="text-base font-bold text-amber-50">
-              {ACTION_DIE_LABELS[session.lastRolledDie].name}
-            </p>
-            <p className="text-xs text-stone-300">
-              {ACTION_DIE_LABELS[session.lastRolledDie].summary}
-            </p>
+            <div className="flex-1 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs uppercase font-semibold text-amber-400">
+                  Último dado gasto pelo Bot
+                </span>
+                {session.lastRollRerolls > 0 && (
+                  <span className="text-[11px] rounded bg-amber-800/60 px-2 py-0.5 text-amber-100">
+                    {session.lastRollRerolls} reroll(s) por 3 iguais
+                  </span>
+                )}
+              </div>
+              <p className="text-base font-bold text-amber-50">
+                {ACTION_DIE_LABELS[session.lastRolledDie].name}
+              </p>
+              <p className="text-xs text-stone-300">
+                {ACTION_DIE_LABELS[session.lastRolledDie].summary}
+              </p>
+            </div>
           </div>
         )}
 
@@ -161,16 +167,20 @@ export function BotTurnTab({
                   type="button"
                   onClick={() => void handleManualFace(face)}
                   disabled={stats.remainingDice <= 0}
-                  className={`min-h-[48px] rounded-xl border p-2 text-center transition ${
+                  className={`min-h-[74px] rounded-xl border p-2.5 flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
                     blocked
                       ? 'border-red-900/70 bg-red-950/40 text-red-300'
-                      : 'border-stone-700 bg-stone-950/80 text-stone-100 hover:border-amber-600/70'
+                      : 'border-amber-900/60 bg-gradient-to-b from-stone-900 to-stone-950 text-amber-100 hover:border-amber-500/80 shadow-sm'
                   } disabled:opacity-40`}
                 >
-                  <div className="text-xs font-semibold">
+                  <ActionDieFaceIcon
+                    face={face}
+                    className={`h-6 w-6 ${blocked ? 'text-red-400' : 'text-amber-400'}`}
+                  />
+                  <div className="text-xs font-semibold leading-tight">
                     {ACTION_DIE_LABELS[face].name}
                   </div>
-                  <div className="text-[11px] text-stone-400">
+                  <div className="text-[10px] text-stone-400">
                     {count}/{MAX_SPENT_DICE_PER_FACE} {blocked ? '(Reroll!)' : ''}
                   </div>
                 </button>
