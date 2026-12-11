@@ -1,0 +1,332 @@
+import { useState } from 'react';
+import {
+  Dices,
+  HeartPulse,
+  Layers,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
+import {
+  ACTION_DIE_LABELS,
+  LEADER_LABELS,
+  TANK_SLOT_LABELS,
+} from '../../../adapters/labels_adapter';
+import type {
+  DerivedRoundStats,
+  GameController,
+} from '../../../controllers/game_controller';
+import {
+  ALL_ACTION_DIE_FACES,
+  HARKONNEN_NAMED_LEADERS,
+  MAX_SPENT_DICE_PER_FACE,
+  type ActionDieFace,
+  type GameSession,
+  type HarkonnenNamedLeader,
+  type PlanningDeckSide,
+  type WizardFlowId,
+} from '../../../models/game';
+import { WizardPanel } from './WizardPanel';
+
+interface BotTurnTabProps {
+  readonly controller: GameController;
+  readonly session: GameSession;
+  readonly stats: DerivedRoundStats;
+  readonly activeWizardFlow: WizardFlowId;
+  readonly activeWizardNodeId: string;
+  readonly onSelectWizardFlow: (flow: WizardFlowId) => void;
+  readonly onNavigateWizardNode: (nextNodeId: string) => void;
+  readonly onRollDie: () => void;
+  readonly onRecordManualDie: (face: ActionDieFace) => Promise<boolean>;
+  readonly onBeneGesseritGain: () => void;
+  readonly onInjureLeader: (leader: HarkonnenNamedLeader) => void;
+  readonly onAdjustReinforcements: (delta: number) => void;
+  readonly onRecordDiscard: (side: PlanningDeckSide) => void;
+  readonly onToggleHawatScheming: () => void;
+}
+
+export function BotTurnTab({
+  controller,
+  session,
+  stats,
+  activeWizardFlow,
+  activeWizardNodeId,
+  onSelectWizardFlow,
+  onNavigateWizardNode,
+  onRollDie,
+  onRecordManualDie,
+  onBeneGesseritGain,
+  onInjureLeader,
+  onAdjustReinforcements,
+  onRecordDiscard,
+  onToggleHawatScheming,
+}: BotTurnTabProps) {
+  const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
+  const [selectedLeader, setSelectedLeader] =
+    useState<HarkonnenNamedLeader>('BEAST_RABBAN');
+
+  async function handleManualFace(face: ActionDieFace) {
+    const accepted = await onRecordManualDie(face);
+    if (!accepted) {
+      setRejectedMessage(
+        `${ACTION_DIE_LABELS[face].name} já tem 3 dados gastos no dashboard — role novamente!`,
+      );
+      return;
+    }
+    setRejectedMessage(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Rolador e Tracker de Dados Harkonnen */}
+      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-400">
+            <Dices className="h-5 w-5" />
+            <h2 className="text-sm font-semibold uppercase tracking-wider">
+              Action Dice Harkonnen ({stats.remainingDice} restantes de {stats.availableDice})
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onBeneGesseritGain}
+            className="inline-flex items-center gap-1 rounded-lg border border-purple-700/60 bg-purple-950/60 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            +1 BG Token
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setRejectedMessage(null);
+            onRollDie();
+          }}
+          disabled={stats.remainingDice <= 0}
+          className="w-full min-h-[48px] rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-stone-950 hover:bg-amber-500 disabled:opacity-40 transition flex items-center justify-center gap-2"
+        >
+          <Dices className="h-5 w-5" />
+          {stats.remainingDice > 0
+            ? 'Rolar 1 Action Die Harkonnen (Digital)'
+            : 'Todos os Action Dice Harkonnen já foram usados neste round'}
+        </button>
+
+        {session.lastRolledDie && (
+          <div className="rounded-xl border border-amber-600/50 bg-amber-950/40 p-3 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs uppercase font-semibold text-amber-400">
+                Último dado gasto pelo Bot
+              </span>
+              {session.lastRollRerolls > 0 && (
+                <span className="text-[11px] rounded bg-amber-800/60 px-2 py-0.5 text-amber-100">
+                  {session.lastRollRerolls} reroll(s) por 3 iguais
+                </span>
+              )}
+            </div>
+            <p className="text-base font-bold text-amber-50">
+              {ACTION_DIE_LABELS[session.lastRolledDie].name}
+            </p>
+            <p className="text-xs text-stone-300">
+              {ACTION_DIE_LABELS[session.lastRolledDie].summary}
+            </p>
+          </div>
+        )}
+
+        {session.recentlyExitedLeaders.length > 0 && (
+          <div className="rounded-xl border border-emerald-600/60 bg-emerald-950/50 p-3 text-xs text-emerald-200">
+            <strong>Saiu do Regeneration Tank!</strong>{' '}
+            {session.recentlyExitedLeaders.map((l) => LEADER_LABELS[l]).join(', ')} voltou
+            a ficar ativo para Deployment e ações especiais.
+          </div>
+        )}
+
+        {rejectedMessage && (
+          <div className="rounded-xl border border-red-700/70 bg-red-950/60 p-3 text-xs text-red-200 flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{rejectedMessage}</span>
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-stone-400">
+            Ou registre a face do dado físico rolado na mesa (máx. 3 por face):
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {ALL_ACTION_DIE_FACES.map((face) => {
+              const count = stats.spentByFace[face];
+              const blocked = count >= MAX_SPENT_DICE_PER_FACE;
+              return (
+                <button
+                  key={face}
+                  type="button"
+                  onClick={() => void handleManualFace(face)}
+                  disabled={stats.remainingDice <= 0}
+                  className={`min-h-[48px] rounded-xl border p-2 text-center transition ${
+                    blocked
+                      ? 'border-red-900/70 bg-red-950/40 text-red-300'
+                      : 'border-stone-700 bg-stone-950/80 text-stone-100 hover:border-amber-600/70'
+                  } disabled:opacity-40`}
+                >
+                  <div className="text-xs font-semibold">
+                    {ACTION_DIE_LABELS[face].name}
+                  </div>
+                  <div className="text-[11px] text-stone-400">
+                    {count}/{MAX_SPENT_DICE_PER_FACE} {blocked ? '(Reroll!)' : ''}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Wizard Mahdi */}
+      <WizardPanel
+        controller={controller}
+        activeFlow={activeWizardFlow}
+        activeNodeId={activeWizardNodeId}
+        onSelectFlow={onSelectWizardFlow}
+        onNavigateNode={onNavigateWizardNode}
+      />
+
+      {/* Regeneration Tank + Reinforcements + Mentat Deck */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-red-400">
+            <HeartPulse className="h-4 w-4" />
+            <h3 className="text-sm font-semibold uppercase tracking-wider">
+              Regeneration Tank (Avança a cada dado)
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {session.regenerationTank.map((leader, idx) => (
+              <div
+                key={TANK_SLOT_LABELS[idx]}
+                className="rounded-xl border border-stone-800 bg-stone-950/80 p-2 text-center min-h-[68px] flex flex-col justify-between"
+              >
+                <span className="text-[10px] font-bold text-stone-500">
+                  {TANK_SLOT_LABELS[idx]}
+                </span>
+                <span
+                  className={`text-[11px] font-semibold leading-tight ${
+                    leader ? 'text-red-300' : 'text-stone-700'
+                  }`}
+                >
+                  {leader ? LEADER_LABELS[leader] : 'Vazio'}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <select
+              value={selectedLeader}
+              onChange={(e) =>
+                setSelectedLeader(e.target.value as HarkonnenNamedLeader)
+              }
+              className="flex-1 rounded-xl border border-stone-700 bg-stone-950 px-3 py-2 text-xs text-stone-100"
+            >
+              {HARKONNEN_NAMED_LEADERS.map((leader) => (
+                <option key={leader} value={leader}>
+                  {LEADER_LABELS[leader]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => onInjureLeader(selectedLeader)}
+              className="rounded-xl bg-red-800/80 px-3 py-2 text-xs font-semibold text-red-50 hover:bg-red-700"
+            >
+              Inserir no Tanque
+            </button>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-amber-400">
+            <Layers className="h-4 w-4" />
+            <h3 className="text-sm font-semibold uppercase tracking-wider">
+              Decks Harkonnen & Mentat
+            </h3>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-stone-800 bg-stone-950/80 p-3">
+            <div>
+              <p className="text-xs font-semibold text-amber-100">
+                Reinforcements Deck
+              </p>
+              <p className="text-[11px] text-stone-400">
+                Nunca descartado no fim do round
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onAdjustReinforcements(-1)}
+                className="h-9 w-9 rounded-lg border border-stone-700 bg-stone-800 text-base font-bold text-stone-100"
+              >
+                -
+              </button>
+              <span className="w-8 text-center text-lg font-bold text-amber-300">
+                {session.reinforcementsDeckCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => onAdjustReinforcements(1)}
+                className="h-9 w-9 rounded-lg border border-stone-700 bg-stone-800 text-base font-bold text-stone-100"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-stone-400">Próximo deck (Mentat):</span>
+              <span className="text-xs font-bold text-amber-300">
+                {stats.nextMentatDeck === 'HARKONNEN'
+                  ? 'House Harkonnen'
+                  : 'Corrino Ally'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onRecordDiscard('HARKONNEN')}
+                className={`rounded-lg py-1.5 text-xs font-medium border ${
+                  session.lastDiscardDeck === 'HARKONNEN'
+                    ? 'border-red-600 bg-red-950/60 text-red-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-300'
+                }`}
+              >
+                Topo descarte: Harkonnen
+              </button>
+              <button
+                type="button"
+                onClick={() => onRecordDiscard('CORRINO')}
+                className={`rounded-lg py-1.5 text-xs font-medium border ${
+                  session.lastDiscardDeck === 'CORRINO'
+                    ? 'border-amber-600 bg-amber-950/60 text-amber-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-300'
+                }`}
+              >
+                Topo descarte: Corrino
+              </button>
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between rounded-xl border border-stone-800 bg-stone-950/80 px-3 py-2.5 text-xs text-stone-300 cursor-pointer">
+            <span>Hawat&apos;s Scheming (1ª carta separada ao lado)</span>
+            <input
+              type="checkbox"
+              checked={session.hawatSchemingSetAside}
+              onChange={onToggleHawatScheming}
+              className="h-4 w-4 accent-amber-500"
+            />
+          </label>
+        </section>
+      </div>
+    </div>
+  );
+}

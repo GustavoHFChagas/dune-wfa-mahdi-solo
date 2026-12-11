@@ -1,71 +1,337 @@
 import { useEffect, useState } from 'react';
-import { Compass, Shield, Swords } from 'lucide-react';
+import {
+  BookOpen,
+  Compass,
+  Dices,
+  Swords,
+  Undo2,
+} from 'lucide-react';
+import {
+  ACTION_DIE_LABELS,
+  SIETCH_LABELS,
+} from '../../adapters/labels_adapter';
 import type { GameController } from '../../controllers/game_controller';
-import type { GameSession } from '../../models/game';
+import type { GameSession, WizardFlowId } from '../../models/game';
+import { BotTurnTab } from './components/BotTurnTab';
+import { CombatSpiceTab } from './components/CombatSpiceTab';
+import { RoundTab } from './components/RoundTab';
+import { RulesSettingsTab } from './components/RulesSettingsTab';
 
 interface AppProps {
   readonly controller: GameController;
 }
 
+type MainTab = 'ROUND' | 'BOT' | 'COMBAT' | 'RULES';
+
+const MAX_UNDO_HISTORY = 30;
+
 export function App({ controller }: AppProps) {
   const [session, setSession] = useState<GameSession | null>(null);
+  const [undoStack, setUndoStack] = useState<readonly GameSession[]>([]);
+  const [activeTab, setActiveTab] = useState<MainTab>('ROUND');
+  const [wizardFlow, setWizardFlow] = useState<WizardFlowId>('A_LEADERSHIP_STRATEGY');
+  const [wizardNodeId, setWizardNodeId] = useState<string>('a1-start');
 
   useEffect(() => {
     void controller.loadOrCreateSession().then(setSession);
   }, [controller]);
 
+  function applySessionUpdate(promise: Promise<GameSession>) {
+    if (!session) return;
+    const previous = session;
+    void promise.then((next) => {
+      setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_HISTORY - 1)), previous]);
+      setSession(next);
+    });
+  }
+
+  function handleUndo() {
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) return;
+    setUndoStack((prev) => prev.slice(0, -1));
+    setSession(previous);
+    void controller.commitUpdate(previous);
+  }
+
+  function openWizardFlow(flow: WizardFlowId) {
+    const entry = controller.getWizardEntry(flow);
+    setWizardFlow(flow);
+    setWizardNodeId(entry.id);
+    setActiveTab('BOT');
+  }
+
+  if (!session) {
+    return (
+      <div className="min-h-dvh bg-stone-950 text-amber-200 flex items-center justify-center p-6 text-sm">
+        Carregando Mahdi Solo Companion...
+      </div>
+    );
+  }
+
+  const stats = controller.getDerivedStats(session);
+
   return (
-    <div className="min-h-dvh bg-stone-950 text-amber-50 flex flex-col">
-      <header className="border-b border-amber-900/40 bg-stone-900/80 backdrop-blur px-4 py-3">
-        <div className="mx-auto max-w-3xl flex items-center justify-between">
+    <div className="min-h-dvh bg-stone-950 text-amber-50 flex flex-col pb-20 sm:pb-6">
+      {/* Header fixo com indicadores essenciais de mesa */}
+      <header className="sticky top-0 z-20 border-b border-amber-900/50 bg-stone-950/90 backdrop-blur px-4 py-2.5">
+        <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-amber-500">
-              Dune: War for Arrakis
+            <p className="text-[10px] uppercase tracking-[0.22em] text-amber-500">
+              Dune: War for Arrakis · Mahdi Solo
             </p>
-            <h1 className="text-lg font-semibold text-amber-100">
-              Mahdi Solo Companion
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold text-amber-100">
+                Round {session.round}
+              </h1>
+              {session.targetSietchCard && (
+                <span className="rounded-md border border-red-800/60 bg-red-950/60 px-2 py-0.5 text-[11px] font-semibold text-red-200">
+                  [TS] {SIETCH_LABELS[session.targetSietchCard.targetSietch]}
+                </span>
+              )}
+            </div>
           </div>
-          {session && (
-            <span className="rounded-full border border-amber-700/50 bg-amber-950/60 px-3 py-1 text-xs font-medium text-amber-300">
-              Round {session.round} · Supremacy {session.supremacy}/10
-            </span>
-          )}
+
+          <div className="flex items-center gap-2">
+            {/* Controle rápido de Supremacy */}
+            <div className="flex items-center gap-1 rounded-xl border border-amber-800/50 bg-stone-900 px-2 py-1">
+              <span className="text-[11px] font-semibold text-stone-400 mr-1">
+                Supremacy
+              </span>
+              <button
+                type="button"
+                aria-label="Diminuir Supremacy"
+                onClick={() =>
+                  applySessionUpdate(controller.adjustSupremacy(session, -1))
+                }
+                className="h-6 w-6 rounded bg-stone-800 text-xs font-bold text-stone-200"
+              >
+                -
+              </button>
+              <span
+                className={`w-10 text-center text-xs font-bold ${
+                  session.supremacy >= 10 ? 'text-red-400' : 'text-amber-300'
+                }`}
+              >
+                {session.supremacy}/10
+              </span>
+              <button
+                type="button"
+                aria-label="Aumentar Supremacy"
+                onClick={() =>
+                  applySessionUpdate(controller.adjustSupremacy(session, 1))
+                }
+                className="h-6 w-6 rounded bg-stone-800 text-xs font-bold text-stone-200"
+              >
+                +
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              className="inline-flex items-center gap-1 rounded-xl border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 disabled:opacity-35"
+              title="Desfazer última ação"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Undo</span>
+            </button>
+          </div>
         </div>
+
+        {/* Navegação Desktop */}
+        <nav className="mx-auto max-w-4xl hidden sm:grid grid-cols-4 gap-2 pt-2.5">
+          {(
+            [
+              { id: 'ROUND', label: 'Round & TSMF', icon: Compass },
+              {
+                id: 'BOT',
+                label: `Turno Bot (${stats.remainingDice}d)`,
+                icon: Dices,
+              },
+              { id: 'COMBAT', label: 'Combate & Especiaria', icon: Swords },
+              { id: 'RULES', label: 'Regras & Config', icon: BookOpen },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
+                activeTab === id
+                  ? 'bg-amber-600 text-stone-950'
+                  : 'border border-stone-800 bg-stone-900/70 text-stone-300 hover:border-amber-800/60'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 p-4 space-y-4">
-        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/70 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-amber-400">
-            <Compass className="h-5 w-5" />
-            <h2 className="text-base font-semibold">Fundação PWA + Arquitetura Diplomática pronta</h2>
-          </div>
-          <p className="text-sm text-stone-300 leading-relaxed">
-            Estrutura offline-first configurada para Chrome (Linux) e Android. Pronto para iniciar a
-            implementação da <strong>Fase 1 — Modo Guiado (Wizard Mahdi + Trackers)</strong>.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-3 flex items-start gap-3">
-              <Swords className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-amber-100">Modo Guiado (Fase 1)</p>
-                <p className="text-xs text-stone-400">
-                  Fluxogramas A1–E, Cartas Táticas, Dados Harkonnen, Combate e Especiaria.
-                </p>
-              </div>
-            </div>
-            <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-3 flex items-start gap-3">
-              <Shield className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-amber-100">Bot Autônomo + Mapa (Fase 2)</p>
-                <p className="text-xs text-stone-400">
-                  Grafo de Arrakis, Shortest Path e mapa SVG preparado para Câmera na V2.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+      {/* Banner de Vitória Harkonnen em 10 Supremacy */}
+      {session.supremacy >= 10 && (
+        <div className="bg-red-950 border-b border-red-700 px-4 py-2 text-center text-xs font-bold text-red-100">
+          ALERTA: House Harkonnen atingiu 10 Supremacy Points — Vitória imediata do Bot!
+        </div>
+      )}
+
+      {/* Conteúdo Principal */}
+      <main className="mx-auto w-full max-w-4xl flex-1 p-4">
+        {activeTab === 'ROUND' && (
+          <RoundTab
+            session={session}
+            stats={stats}
+            onSetPhase={(phase) =>
+              applySessionUpdate(controller.setPhase(session, phase))
+            }
+            onAdvancePhase={() =>
+              applySessionUpdate(controller.advancePhase(session))
+            }
+            onDrawRoundStart={() =>
+              applySessionUpdate(controller.drawRoundStart(session))
+            }
+            onFinishRound={() =>
+              applySessionUpdate(controller.finishRound(session))
+            }
+            onSetImperiumLevel={(faction, step) =>
+              applySessionUpdate(controller.setImperiumLevel(session, faction, step))
+            }
+            onToggleBan={(faction) =>
+              applySessionUpdate(controller.toggleImperiumBan(session, faction))
+            }
+            onToggleSpiceReserve={() =>
+              applySessionUpdate(controller.toggleSpiceReserve(session))
+            }
+            onToggleDestroyedSietch={(sietch) =>
+              applySessionUpdate(controller.toggleDestroyedSietch(session, sietch))
+            }
+            onOpenWizard={openWizardFlow}
+            onOpenSpiceOptimizer={() => setActiveTab('COMBAT')}
+          />
+        )}
+
+        {activeTab === 'BOT' && (
+          <BotTurnTab
+            controller={controller}
+            session={session}
+            stats={stats}
+            activeWizardFlow={wizardFlow}
+            activeWizardNodeId={wizardNodeId}
+            onSelectWizardFlow={openWizardFlow}
+            onNavigateWizardNode={setWizardNodeId}
+            onRollDie={() => {
+              const previous = session;
+              void controller.rollHarkonnenDie(session).then((next) => {
+                setUndoStack((prev) => [
+                  ...prev.slice(-(MAX_UNDO_HISTORY - 1)),
+                  previous,
+                ]);
+                setSession(next);
+                if (next.lastRolledDie) {
+                  const targetFlow = ACTION_DIE_LABELS[next.lastRolledDie].wizardFlow;
+                  const entry = controller.getWizardEntry(targetFlow);
+                  setWizardFlow(targetFlow);
+                  setWizardNodeId(entry.id);
+                }
+              });
+            }}
+            onRecordManualDie={async (face) => {
+              const previous = session;
+              const result = await controller.recordManualDie(session, face);
+              if (!result.accepted) return false;
+              setUndoStack((prev) => [
+                ...prev.slice(-(MAX_UNDO_HISTORY - 1)),
+                previous,
+              ]);
+              setSession(result.session);
+              const targetFlow = ACTION_DIE_LABELS[face].wizardFlow;
+              const entry = controller.getWizardEntry(targetFlow);
+              setWizardFlow(targetFlow);
+              setWizardNodeId(entry.id);
+              return true;
+            }}
+            onBeneGesseritGain={() =>
+              applySessionUpdate(controller.applyBeneGesseritToken(session))
+            }
+            onInjureLeader={(leader) =>
+              applySessionUpdate(controller.injureLeader(session, leader))
+            }
+            onAdjustReinforcements={(delta) =>
+              applySessionUpdate(controller.adjustReinforcementsDeck(session, delta))
+            }
+            onRecordDiscard={(side) =>
+              applySessionUpdate(controller.recordPlanningDiscard(session, side))
+            }
+            onToggleHawatScheming={() =>
+              applySessionUpdate(controller.toggleHawatScheming(session))
+            }
+          />
+        )}
+
+        {activeTab === 'COMBAT' && (
+          <CombatSpiceTab
+            controller={controller}
+            session={session}
+            onSpendReinforcements={(count) =>
+              applySessionUpdate(
+                controller.adjustReinforcementsDeck(session, -count),
+              )
+            }
+            onApplySpiceHarvest={(collected) =>
+              applySessionUpdate(controller.applySpiceHarvest(session, collected))
+            }
+          />
+        )}
+
+        {activeTab === 'RULES' && (
+          <RulesSettingsTab
+            controller={controller}
+            session={session}
+            onSetCombatEndRule={(rule) =>
+              applySessionUpdate(controller.setCombatEndRule(session, rule))
+            }
+            onResetSession={() => {
+              setUndoStack([]);
+              void controller.resetSession().then(setSession);
+            }}
+            onImportSessionJson={async (raw) => {
+              const imported = await controller.importSessionJson(raw);
+              if (!imported) return false;
+              setUndoStack([]);
+              setSession(imported);
+              return true;
+            }}
+          />
+        )}
       </main>
+
+      {/* Navegação Mobile fixa inferior (Android portrait 390x844) */}
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-amber-900/50 bg-stone-950/95 backdrop-blur grid grid-cols-4 gap-1 px-2 py-2">
+        {(
+          [
+            { id: 'ROUND', label: 'Round', icon: Compass },
+            { id: 'BOT', label: `Bot (${stats.remainingDice}d)`, icon: Dices },
+            { id: 'COMBAT', label: 'Combate', icon: Swords },
+            { id: 'RULES', label: 'Regras', icon: BookOpen },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+              activeTab === id
+                ? 'bg-amber-600 text-stone-950'
+                : 'text-stone-400 hover:text-amber-200'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

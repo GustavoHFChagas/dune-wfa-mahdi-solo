@@ -1,0 +1,399 @@
+import { useState } from 'react';
+import { Flame, Shield, Swords } from 'lucide-react';
+import type { GameController } from '../../../controllers/game_controller';
+import type { GameSession, LegionComposition } from '../../../models/game';
+
+interface CombatSpiceTabProps {
+  readonly controller: GameController;
+  readonly session: GameSession;
+  readonly onSpendReinforcements: (count: number) => void;
+  readonly onApplySpiceHarvest: (collectedSpice: number) => void;
+}
+
+const DEFAULT_HARKONNEN: LegionComposition = {
+  regularUnits: 2,
+  eliteUnits: 1,
+  specialEliteUnits: 0,
+  genericLeaders: 1,
+  namedLeaders: 0,
+  deploymentTokens: 0,
+};
+
+const DEFAULT_ATREIDES: LegionComposition = {
+  regularUnits: 2,
+  eliteUnits: 0,
+  specialEliteUnits: 0,
+  genericLeaders: 1,
+  namedLeaders: 0,
+  deploymentTokens: 0,
+};
+
+interface CounterRowProps {
+  readonly label: string;
+  readonly value: number;
+  readonly onChange: (next: number) => void;
+}
+
+function CounterRow({ label, value, onChange }: CounterRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-1">
+      <span className="text-xs text-stone-300">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(0, value - 1))}
+          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200"
+        >
+          -
+        </button>
+        <span className="w-6 text-center text-sm font-bold text-amber-100">
+          {value}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(value + 1)}
+          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CombatSpiceTab({
+  controller,
+  session,
+  onSpendReinforcements,
+  onApplySpiceHarvest,
+}: CombatSpiceTabProps) {
+  const [harkonnen, setHarkonnen] = useState<LegionComposition>(DEFAULT_HARKONNEN);
+  const [atreides, setAtreides] = useState<LegionComposition>(DEFAULT_ATREIDES);
+  const [settlementRank, setSettlementRank] = useState<number>(0);
+  const [incomingHits, setIncomingHits] = useState<number>(2);
+
+  // Fase 4: Especiaria
+  const [desertHarvesters, setDesertHarvesters] = useState<number>(2);
+  const [deepDesertHarvesters, setDeepDesertHarvesters] = useState<number>(2);
+  const [spiceAppliedFeedback, setSpiceAppliedFeedback] = useState<string | null>(null);
+
+  const harkPower = controller.calculateCombatPower(harkonnen);
+  const atrPower = controller.calculateCombatPower(atreides);
+  const harkUnitsCount =
+    harkonnen.regularUnits +
+    harkonnen.eliteUnits +
+    harkonnen.specialEliteUnits +
+    harkonnen.deploymentTokens;
+
+  const landsraadBanActive = session.activeBans.includes('LANDSRAAD');
+  const reinforcementPlan = controller.calculateReinforcements(
+    harkUnitsCount,
+    settlementRank,
+    session.reinforcementsDeckCount,
+    landsraadBanActive,
+  );
+  const casualtiesPreview = controller.simulateCasualties(harkonnen, incomingHits);
+  const continueVerdict = controller.evaluateContinueAttack(
+    harkonnen,
+    atreides,
+    session.config,
+  );
+
+  const collectedSpice = desertHarvesters * 1 + deepDesertHarvesters * 2;
+  const spicePlan = controller.previewSpiceHarvest(session, collectedSpice);
+
+  function updateHarkonnen<K extends keyof LegionComposition>(
+    key: K,
+    value: number,
+  ) {
+    setHarkonnen((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateAtreides<K extends keyof LegionComposition>(
+    key: K,
+    value: number,
+  ) {
+    setAtreides((prev) => ({ ...prev, [key]: value }));
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Calculadora de Combate & Critério E */}
+      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-4">
+        <div className="flex items-center gap-2 text-red-400">
+          <Swords className="h-5 w-5" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider">
+            Calculadora de Combat Power & Combate (Critério E)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Legião Harkonnen */}
+          <div className="rounded-xl border border-red-900/50 bg-stone-950/80 p-3 space-y-1">
+            <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+              <span className="text-xs font-bold uppercase text-red-300">
+                Legião Harkonnen (Bot)
+              </span>
+              <span className="text-xs font-semibold text-amber-300">
+                CP: {harkPower.basePower} (Desemp.: {harkPower.tieBreakerPower})
+              </span>
+            </div>
+            <CounterRow
+              label="Regular Units"
+              value={harkonnen.regularUnits}
+              onChange={(v) => updateHarkonnen('regularUnits', v)}
+            />
+            <CounterRow
+              label="Elite Units"
+              value={harkonnen.eliteUnits}
+              onChange={(v) => updateHarkonnen('eliteUnits', v)}
+            />
+            <CounterRow
+              label="Sardaukar Units"
+              value={harkonnen.specialEliteUnits}
+              onChange={(v) => updateHarkonnen('specialEliteUnits', v)}
+            />
+            <CounterRow
+              label="Bashar Leaders"
+              value={harkonnen.genericLeaders}
+              onChange={(v) => updateHarkonnen('genericLeaders', v)}
+            />
+            <CounterRow
+              label="Named Leaders"
+              value={harkonnen.namedLeaders}
+              onChange={(v) => updateHarkonnen('namedLeaders', v)}
+            />
+            <CounterRow
+              label="Deployment Tokens (2 CP)"
+              value={harkonnen.deploymentTokens}
+              onChange={(v) => updateHarkonnen('deploymentTokens', v)}
+            />
+          </div>
+
+          {/* Legião Atreides */}
+          <div className="rounded-xl border border-emerald-900/50 bg-stone-950/80 p-3 space-y-1">
+            <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+              <span className="text-xs font-bold uppercase text-emerald-300">
+                Legião Atreides (Você)
+              </span>
+              <span className="text-xs font-semibold text-amber-300">
+                CP: {atrPower.basePower} (Desemp.: {atrPower.tieBreakerPower})
+              </span>
+            </div>
+            <CounterRow
+              label="Regular Units"
+              value={atreides.regularUnits}
+              onChange={(v) => updateAtreides('regularUnits', v)}
+            />
+            <CounterRow
+              label="Elite Units"
+              value={atreides.eliteUnits}
+              onChange={(v) => updateAtreides('eliteUnits', v)}
+            />
+            <CounterRow
+              label="Fedaykin Units"
+              value={atreides.specialEliteUnits}
+              onChange={(v) => updateAtreides('specialEliteUnits', v)}
+            />
+            <CounterRow
+              label="Naib Leaders"
+              value={atreides.genericLeaders}
+              onChange={(v) => updateAtreides('genericLeaders', v)}
+            />
+            <CounterRow
+              label="Named Leaders"
+              value={atreides.namedLeaders}
+              onChange={(v) => updateAtreides('namedLeaders', v)}
+            />
+            <CounterRow
+              label="Deployment Tokens (2 CP)"
+              value={atreides.deploymentTokens}
+              onChange={(v) => updateAtreides('deploymentTokens', v)}
+            />
+          </div>
+        </div>
+
+        {/* Dados de Combate + Reinforcements Deck */}
+        <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-amber-200">
+              Dados de Combate Harkonnen (Defendendo Settlement Rank 0–3):
+            </span>
+            <div className="flex gap-1">
+              {[0, 1, 2, 3].map((rank) => (
+                <button
+                  key={rank}
+                  type="button"
+                  onClick={() => setSettlementRank(rank)}
+                  className={`h-7 w-7 rounded-md text-xs font-bold ${
+                    settlementRank === rank
+                      ? 'bg-amber-500 text-stone-950'
+                      : 'bg-stone-800 text-stone-400'
+                  }`}
+                >
+                  {rank}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-xs text-stone-300">
+            Dados base: <strong>{reinforcementPlan.baseDice}</strong> · Cartas do
+            Reinforcements Deck ({session.reinforcementsDeckCount} disp.) a descartar:{' '}
+            <strong className="text-amber-300">
+              {reinforcementPlan.cardsToDiscard}
+            </strong>{' '}
+            → Total:{' '}
+            <strong className="text-amber-100">
+              {reinforcementPlan.finalCombatDice} Combat Dice
+            </strong>
+          </p>
+
+          {reinforcementPlan.blockedByLandsraadBan && (
+            <p className="text-xs text-red-300 font-medium">
+              Landsraad Ban ATIVO: Harkonnen NÃO descarta cartas de reforço!
+            </p>
+          )}
+
+          {reinforcementPlan.cardsToDiscard > 0 && (
+            <button
+              type="button"
+              onClick={() => onSpendReinforcements(reinforcementPlan.cardsToDiscard)}
+              className="rounded-lg border border-amber-700/60 bg-amber-950/60 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+            >
+              Descontar {reinforcementPlan.cardsToDiscard} carta(s) do Reinforcements Deck
+            </button>
+          )}
+        </div>
+
+        {/* Simulador e Aplicador de Baixas Harkonnen */}
+        <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-red-300 flex items-center gap-1.5">
+              <Shield className="h-4 w-4" />
+              Alocação Automática de Baixas Harkonnen
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-stone-400">Hits:</span>
+              <button
+                type="button"
+                onClick={() => setIncomingHits((h) => Math.max(0, h - 1))}
+                className="h-8 w-8 rounded-lg bg-stone-800 text-sm font-bold"
+              >
+                -
+              </button>
+              <span className="w-5 text-center text-sm font-bold text-red-300">
+                {incomingHits}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIncomingHits((h) => h + 1)}
+                className="h-8 w-8 rounded-lg bg-stone-800 text-sm font-bold"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {casualtiesPreview.steps.length > 0 ? (
+            <ul className="space-y-1 text-xs text-stone-200">
+              {casualtiesPreview.steps.map((step, i) => (
+                <li key={`${step}-${i}`}>• {step}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-stone-500">Nenhuma baixa para aplicar.</p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setHarkonnen(casualtiesPreview.remainingLegion)}
+            disabled={casualtiesPreview.hitsApplied === 0}
+            className="rounded-lg bg-red-700 px-3 py-2 text-xs font-semibold text-white hover:bg-red-600 disabled:opacity-40"
+          >
+            Aplicar {casualtiesPreview.hitsApplied} hit(s) na Legião Harkonnen
+          </button>
+        </div>
+
+        {/* Veredito de Continuação */}
+        <div
+          className={`rounded-xl border p-3 text-xs ${
+            continueVerdict.shouldContinue
+              ? 'border-amber-600/60 bg-amber-950/40 text-amber-100'
+              : 'border-emerald-700/60 bg-emerald-950/40 text-emerald-100'
+          }`}
+        >
+          <p className="font-bold uppercase tracking-wide mb-1">
+            Decisão do Bot para o próximo round de combate:
+          </p>
+          <p>{continueVerdict.reason}</p>
+        </div>
+      </section>
+
+      {/* Otimizador de Especiaria (Fase 4) */}
+      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+        <div className="flex items-center gap-2 text-amber-400">
+          <Flame className="h-5 w-5" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider">
+            Fase 4 · Otimizador de Spice Harvesting
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-stone-800 bg-stone-950/80 p-3">
+          <CounterRow
+            label="Harvesters em Desert (1 Spice)"
+            value={desertHarvesters}
+            onChange={(v) => {
+              setSpiceAppliedFeedback(null);
+              setDesertHarvesters(v);
+            }}
+          />
+          <CounterRow
+            label="Harvesters em Deep Desert (2 Spice)"
+            value={deepDesertHarvesters}
+            onChange={(v) => {
+              setSpiceAppliedFeedback(null);
+              setDeepDesertHarvesters(v);
+            }}
+          />
+        </div>
+
+        <div className="rounded-xl border border-amber-800/40 bg-stone-950/80 p-3 space-y-2">
+          <p className="text-xs text-stone-300">
+            Coletado: <strong>{collectedSpice}</strong> + Spice Reserve:{' '}
+            <strong>{session.spiceReserve}</strong> ={' '}
+            <strong className="text-amber-300 text-sm">
+              {spicePlan.totalSpiceAvailable} Spice total
+            </strong>
+          </p>
+
+          <ul className="space-y-1 text-xs text-stone-200">
+            {spicePlan.summarySteps.map((step) => (
+              <li key={step}>• {step}</li>
+            ))}
+          </ul>
+
+          <div className="pt-1 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onApplySpiceHarvest(collectedSpice);
+                setSpiceAppliedFeedback(
+                  'TSMF, Imperium Bans, Spice Reserve e Supremacy atualizados!',
+                );
+              }}
+              className="min-h-[42px] rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+            >
+              Aplicar Fase 4 ao TSMF
+            </button>
+            {spiceAppliedFeedback && (
+              <span className="text-xs font-medium text-emerald-300">
+                {spiceAppliedFeedback}
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -7,12 +7,181 @@ export type RoundPhase =
   | 'SPICE_HARVESTING'
   | 'ROUND_END';
 
+export const ROUND_PHASE_ORDER: readonly RoundPhase[] = [
+  'ROUND_START',
+  'VEHICLE_PLACEMENT_HARVESTERS',
+  'VEHICLE_PLACEMENT_AIR',
+  'ACTION_RESOLUTION',
+  'DESERT_HAZARDS',
+  'SPICE_HARVESTING',
+  'ROUND_END',
+] as const;
+
 export type ActionDieFace =
   | 'STRATEGY'
   | 'LEADERSHIP'
   | 'DEPLOYMENT'
   | 'MENTAT'
   | 'HOUSE';
+
+export const HARKONNEN_ACTION_DIE_FACES: readonly ActionDieFace[] = [
+  'STRATEGY',
+  'STRATEGY',
+  'LEADERSHIP',
+  'DEPLOYMENT',
+  'MENTAT',
+  'HOUSE',
+] as const;
+
+export const ALL_ACTION_DIE_FACES: readonly ActionDieFace[] = [
+  'LEADERSHIP',
+  'STRATEGY',
+  'DEPLOYMENT',
+  'MENTAT',
+  'HOUSE',
+] as const;
+
+export const TOTAL_HARKONNEN_DICE = 8;
+export const MAX_SPENT_DICE_PER_FACE = 3;
+
+export type ImperiumFaction = 'CHOAM' | 'SPACING_GUILD' | 'LANDSRAAD';
+
+export const IMPERIUM_FACTIONS: readonly ImperiumFaction[] = [
+  'CHOAM',
+  'SPACING_GUILD',
+  'LANDSRAAD',
+] as const;
+
+/**
+ * Passos da trilha The Spice Must Flow:
+ * 4 = Topo (0 dados travados) ... 0 = Fundo (4 dados travados / Imperium Ban permanente)
+ */
+export type ImperiumStep = 0 | 1 | 2 | 3 | 4;
+
+export interface ImperiumTrackLevels {
+  readonly CHOAM: ImperiumStep;
+  readonly SPACING_GUILD: ImperiumStep;
+  readonly LANDSRAAD: ImperiumStep;
+}
+
+export interface TsmfRowSpec {
+  readonly step: ImperiumStep;
+  readonly lockedDice: number;
+  readonly availableDice: number;
+  readonly harvesters: number;
+  readonly ornithopters: number;
+  readonly carryalls: number;
+}
+
+export const TSMF_ROWS: readonly TsmfRowSpec[] = [
+  { step: 4, lockedDice: 0, availableDice: 8, harvesters: 3, ornithopters: 2, carryalls: 0 },
+  { step: 3, lockedDice: 1, availableDice: 7, harvesters: 4, ornithopters: 2, carryalls: 1 },
+  { step: 2, lockedDice: 2, availableDice: 6, harvesters: 5, ornithopters: 2, carryalls: 1 },
+  { step: 1, lockedDice: 3, availableDice: 5, harvesters: 5, ornithopters: 2, carryalls: 2 },
+  { step: 0, lockedDice: 4, availableDice: 4, harvesters: 6, ornithopters: 2, carryalls: 2 },
+] as const;
+
+export type SectorId =
+  | 'OUTER_NW'
+  | 'OUTER_NE'
+  | 'OUTER_SE'
+  | 'OUTER_SW'
+  | 'CENTRAL';
+
+export type SietchId =
+  | 'ROCK_OUTCROPPINGS'
+  | 'BIGHT_OF_THE_CLIFF'
+  | 'SIHAYA_RIDGE'
+  | 'GARA_KULON'
+  | 'TASMIN_SINK'
+  | 'HOBARS_GAP'
+  | 'HABBANYA_RIDGE'
+  | 'WIND_GAP';
+
+export interface TacticalCard {
+  readonly id: string;
+  readonly harvestingSector: SectorId;
+  readonly targetSietch: SietchId;
+  readonly targetSietchSector: SectorId;
+}
+
+export const CANONICAL_TACTICAL_DECK: readonly TacticalCard[] = [
+  {
+    id: 'tc-nw-1',
+    harvestingSector: 'OUTER_NW',
+    targetSietch: 'ROCK_OUTCROPPINGS',
+    targetSietchSector: 'OUTER_NW',
+  },
+  {
+    id: 'tc-nw-2',
+    harvestingSector: 'OUTER_NW',
+    targetSietch: 'BIGHT_OF_THE_CLIFF',
+    targetSietchSector: 'OUTER_NW',
+  },
+  {
+    id: 'tc-ne-1',
+    harvestingSector: 'OUTER_NE',
+    targetSietch: 'SIHAYA_RIDGE',
+    targetSietchSector: 'OUTER_NE',
+  },
+  {
+    id: 'tc-ne-2',
+    harvestingSector: 'OUTER_NE',
+    targetSietch: 'GARA_KULON',
+    targetSietchSector: 'OUTER_NE',
+  },
+  {
+    id: 'tc-se-1',
+    harvestingSector: 'OUTER_SE',
+    targetSietch: 'TASMIN_SINK',
+    targetSietchSector: 'OUTER_SE',
+  },
+  {
+    id: 'tc-se-2',
+    harvestingSector: 'CENTRAL',
+    targetSietch: 'HOBARS_GAP',
+    targetSietchSector: 'OUTER_SE',
+  },
+  {
+    id: 'tc-sw-1',
+    harvestingSector: 'OUTER_SW',
+    targetSietch: 'HABBANYA_RIDGE',
+    targetSietchSector: 'OUTER_SW',
+  },
+  {
+    id: 'tc-central-1',
+    harvestingSector: 'CENTRAL',
+    targetSietch: 'WIND_GAP',
+    targetSietchSector: 'CENTRAL',
+  },
+] as const;
+
+export type HarkonnenNamedLeader =
+  | 'BEAST_RABBAN'
+  | 'FEYD_RAUTHA'
+  | 'BARON_HARKONNEN'
+  | 'THUFIR_HAWAT'
+  | 'CAPTAIN_ARAMSHAM'
+  | 'GAIUS_HELEN_MOHIAM';
+
+export const HARKONNEN_NAMED_LEADERS: readonly HarkonnenNamedLeader[] = [
+  'BEAST_RABBAN',
+  'FEYD_RAUTHA',
+  'BARON_HARKONNEN',
+  'THUFIR_HAWAT',
+  'CAPTAIN_ARAMSHAM',
+  'GAIUS_HELEN_MOHIAM',
+] as const;
+
+/**
+ * Regeneration Tank com 4 espaços (índice 0 = START HERE, 1 = 3>, 2 = 2>, 3 = 1>).
+ */
+export type RegenerationTankSlots = readonly [
+  HarkonnenNamedLeader | null,
+  HarkonnenNamedLeader | null,
+  HarkonnenNamedLeader | null,
+  HarkonnenNamedLeader | null,
+];
 
 export interface LegionComposition {
   readonly regularUnits: number;
@@ -28,6 +197,29 @@ export interface CombatPowerResult {
   readonly tieBreakerPower: number;
 }
 
+export interface CasualtyAllocationResult {
+  readonly remainingLegion: LegionComposition;
+  readonly hitsApplied: number;
+  readonly hitsUnapplied: number;
+  readonly eliminated: boolean;
+  readonly steps: readonly string[];
+}
+
+export interface SpiceHarvestPlan {
+  readonly totalSpiceAvailable: number;
+  readonly spentToMaintain: number;
+  readonly spentToRaise: number;
+  readonly spentForSupremacy: number;
+  readonly supremacyGained: number;
+  readonly newLevels: ImperiumTrackLevels;
+  readonly droppedFactions: readonly ImperiumFaction[];
+  readonly activeBans: readonly ImperiumFaction[];
+  readonly newSpiceReserve: 0 | 1;
+  readonly summarySteps: readonly string[];
+}
+
+export type PlanningDeckSide = 'HARKONNEN' | 'CORRINO';
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
 }
@@ -37,6 +229,49 @@ export interface GameSession {
   readonly round: number;
   readonly phase: RoundPhase;
   readonly supremacy: number;
-  readonly spiceReserve: number;
+  readonly spiceReserve: 0 | 1;
+  readonly imperiumLevels: ImperiumTrackLevels;
+  readonly activeBans: readonly ImperiumFaction[];
+  readonly unlockedBonusDice: number; // Destravados via Bene Gesserit Token no round atual
+  readonly spentDice: readonly ActionDieFace[];
+  readonly lastRolledDie: ActionDieFace | null;
+  readonly lastRollRerolls: number;
+  readonly regenerationTank: RegenerationTankSlots;
+  readonly recentlyExitedLeaders: readonly HarkonnenNamedLeader[];
+  readonly reinforcementsDeckCount: number;
+  readonly lastDiscardDeck: PlanningDeckSide | null;
+  readonly tacticalDeck: readonly TacticalCard[];
+  readonly tacticalDiscard: readonly TacticalCard[];
+  readonly harvestingSectorCard: TacticalCard | null;
+  readonly targetSietchCard: TacticalCard | null;
+  readonly destroyedSietches: readonly SietchId[];
+  readonly hawatSchemingSetAside: boolean;
   readonly config: GameConfig;
+}
+
+export type WizardFlowId =
+  | '1A_HARVESTERS'
+  | '1B_AIR_VEHICLES'
+  | 'A_LEADERSHIP_STRATEGY'
+  | 'B_DEPLOYMENT'
+  | 'C_MENTAT'
+  | 'D_HOUSE'
+  | 'E_COMBAT';
+
+export interface WizardOption {
+  readonly label: string;
+  readonly nextNodeId: string;
+  readonly tone?: 'primary' | 'secondary' | 'danger';
+}
+
+export interface WizardNode {
+  readonly id: string;
+  readonly flowId: WizardFlowId;
+  readonly badge: string;
+  readonly title: string;
+  readonly body: string;
+  readonly bullets?: readonly string[];
+  readonly reminder?: string;
+  readonly options?: readonly WizardOption[];
+  readonly isTerminal?: boolean;
 }
