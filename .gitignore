@@ -1,0 +1,15 @@
+# Dependencies & Build outputs
+app/node_modules/
+app/dist/
+app/dev-dist/
+app/coverage/
+app/playwright-report/
+app/test-results/
+
+# Local env & editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+npm-debug.log*
