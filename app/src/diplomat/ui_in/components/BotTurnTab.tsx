@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Cpu,
   Dices,
   HeartPulse,
   Layers,
@@ -43,6 +44,7 @@ interface BotTurnTabProps {
   readonly onAdjustReinforcements: (delta: number) => void;
   readonly onRecordDiscard: (side: PlanningDeckSide) => void;
   readonly onToggleHawatScheming: () => void;
+  readonly onOpenMapForDie: (face: ActionDieFace) => void;
 }
 
 export function BotTurnTab({
@@ -60,6 +62,7 @@ export function BotTurnTab({
   onAdjustReinforcements,
   onRecordDiscard,
   onToggleHawatScheming,
+  onOpenMapForDie,
 }: BotTurnTabProps) {
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
   const [selectedLeader, setSelectedLeader] =
@@ -134,6 +137,16 @@ export function BotTurnTab({
               <p className="text-xs text-stone-300">
                 {ACTION_DIE_LABELS[session.lastRolledDie].summary}
               </p>
+              <div className="pt-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenMapForDie(session.lastRolledDie!)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Cpu className="h-3.5 w-3.5" />
+                  Calcular {ACTION_DIE_LABELS[session.lastRolledDie].name} no Mapa & Bot
+                </button>
+              </div>
             </div>
           </div>
         )}

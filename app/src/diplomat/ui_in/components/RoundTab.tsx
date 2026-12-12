@@ -1,9 +1,12 @@
 import {
   AlertTriangle,
   ChevronRight,
+  Cpu,
+  Dices,
   Layers,
   MapPin,
   RefreshCw,
+  Swords,
 } from 'lucide-react';
 import {
   CarryallIcon,
@@ -44,6 +47,8 @@ interface RoundTabProps {
   readonly onToggleSpiceReserve: () => void;
   readonly onToggleDestroyedSietch: (sietch: SietchId) => void;
   readonly onOpenWizard: (flow: WizardFlowId) => void;
+  readonly onOpenBotTurn: () => void;
+  readonly onOpenMapAction: (mode: 'NONE' | 'HARVESTERS' | 'AIR') => void;
   readonly onOpenSpiceOptimizer: () => void;
 }
 
@@ -70,6 +75,8 @@ export function RoundTab({
   onToggleSpiceReserve,
   onToggleDestroyedSietch,
   onOpenWizard,
+  onOpenBotTurn,
+  onOpenMapAction,
   onOpenSpiceOptimizer,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
@@ -144,29 +151,89 @@ export function RoundTab({
               </button>
             )}
             {session.phase === 'VEHICLE_PLACEMENT_HARVESTERS' && (
-              <button
-                type="button"
-                onClick={() => onOpenWizard('1A_HARVESTERS')}
-                className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-500"
-              >
-                Abrir Wizard 1a · Harvesters ({stats.activeRow.harvesters} disponíveis)
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenMapAction('HARVESTERS')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Calcular 1a Harvesters no Mapa & Bot ({stats.activeRow.harvesters} disp.)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenWizard('1A_HARVESTERS')}
+                  className="min-h-[40px] rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+                >
+                  Wizard Guiado 1a
+                </button>
+              </>
             )}
             {session.phase === 'VEHICLE_PLACEMENT_AIR' && (
-              <button
-                type="button"
-                onClick={() => onOpenWizard('1B_AIR_VEHICLES')}
-                className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-500"
-              >
-                Abrir Wizard 1b · {stats.activeRow.carryalls} Carryalls &{' '}
-                {stats.activeRow.ornithopters} Ornithopters
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenMapAction('AIR')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Calcular 1b Ar no Mapa & Bot ({stats.activeRow.carryalls}C /{' '}
+                  {stats.activeRow.ornithopters}O)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenWizard('1B_AIR_VEHICLES')}
+                  className="min-h-[40px] rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+                >
+                  Wizard Guiado 1b
+                </button>
+              </>
+            )}
+            {session.phase === 'ACTION_RESOLUTION' && (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenBotTurn}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Dices className="h-4 w-4" />
+                  Ir para Turno Bot ({stats.remainingDice} dado(s))
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenMapAction('NONE')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-700/60 bg-amber-950/50 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Abrir Mapa & Bot
+                </button>
+              </>
+            )}
+            {session.phase === 'DESERT_HAZARDS' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenMapAction('NONE')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Atualizar Harvesters / Sandworms no Mapa
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenSpiceOptimizer}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+                >
+                  <Swords className="h-4 w-4" />
+                  Baixas de Coriolis (Combate E)
+                </button>
+              </>
             )}
             {session.phase === 'SPICE_HARVESTING' && (
               <button
                 type="button"
                 onClick={onOpenSpiceOptimizer}
-                className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-500"
+                className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
               >
                 Abrir Otimizador de Especiaria (Fase 4)
               </button>

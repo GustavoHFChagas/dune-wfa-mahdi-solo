@@ -3,6 +3,7 @@ import {
   Check,
   Cpu,
   RotateCcw,
+  Swords,
   Trash2,
   X,
   ZoomIn,
@@ -32,10 +33,13 @@ import { ArrakisSvgMap } from './ArrakisSvgMap';
 interface MapTabProps {
   readonly controller: GameController;
   readonly session: GameSession;
+  readonly previewDecision: BotAutonomousDecision | null;
+  readonly onPreviewDecisionChange: (next: BotAutonomousDecision | null) => void;
   readonly onUpdateArea: (areaId: string, nextArea: AreaBoardState) => void;
   readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
   readonly onApplyBoardState: (nextBoard: BoardState) => void;
   readonly onResetBoard: () => void;
+  readonly onOpenCombatTab: () => void;
 }
 
 function MiniStepper({
@@ -87,14 +91,15 @@ function normalizeLegion(legion: LegionComposition): LegionComposition | null {
 export function MapTab({
   controller,
   session,
+  previewDecision,
+  onPreviewDecisionChange,
   onUpdateArea,
   onSetAirZone,
   onApplyBoardState,
   onResetBoard,
+  onOpenCombatTab,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
-  const [previewDecision, setPreviewDecision] =
-    useState<BotAutonomousDecision | null>(null);
   const [zoomPercent, setZoomPercent] = useState<number>(100);
 
   const areas = controller.getMapAreas();
@@ -114,13 +119,13 @@ export function MapTab({
         : current === 'CARRYALL'
           ? 'ORNITHOPTER'
           : null;
-    setPreviewDecision(null);
+    onPreviewDecisionChange(null);
     onSetAirZone(azId, next);
   }
 
   function runAutonomousDie(face: ActionDieFace) {
     const decision = controller.planAutonomousActionForDie(session, face);
-    setPreviewDecision(decision);
+    onPreviewDecisionChange(decision);
   }
 
   function updateLegionField(
@@ -131,7 +136,7 @@ export function MapTab({
     if (!selectedAreaId || !selectedState) return;
     const base = selectedState[side] ?? EMPTY_LEGION_COMPOSITION;
     const updated = normalizeLegion({ ...base, [field]: value });
-    setPreviewDecision(null);
+    onPreviewDecisionChange(null);
     onUpdateArea(selectedAreaId, { ...selectedState, [side]: updated });
   }
 
@@ -170,7 +175,7 @@ export function MapTab({
             <button
               type="button"
               onClick={() => {
-                setPreviewDecision(null);
+                onPreviewDecisionChange(null);
                 onResetBoard();
               }}
               className="ml-1 inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2.5 py-1.5 text-[11px] font-semibold text-stone-300 hover:bg-stone-800"
@@ -192,7 +197,7 @@ export function MapTab({
           <button
             type="button"
             onClick={() =>
-              setPreviewDecision(controller.planAutonomousHarvesters(session))
+              onPreviewDecisionChange(controller.planAutonomousHarvesters(session))
             }
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
@@ -203,7 +208,7 @@ export function MapTab({
           <button
             type="button"
             onClick={() =>
-              setPreviewDecision(controller.planAutonomousAirVehicles(session))
+              onPreviewDecisionChange(controller.planAutonomousAirVehicles(session))
             }
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
@@ -262,7 +267,7 @@ export function MapTab({
               </div>
               <button
                 type="button"
-                onClick={() => setPreviewDecision(null)}
+                onClick={() => onPreviewDecisionChange(null)}
                 className="rounded-lg p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
                 title="Fechar preview"
               >
@@ -282,13 +287,24 @@ export function MapTab({
                   type="button"
                   onClick={() => {
                     onApplyBoardState(previewDecision.proposedBoardState);
-                    setPreviewDecision(null);
+                    onPreviewDecisionChange(null);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
                 >
                   <Check className="h-4 w-4" />
                   Aplicar jogada do Bot no Mapa
                 </button>
+                {(previewDecision.kind === 'ATTACK_SIETCH' ||
+                  previewDecision.kind === 'ATTACK_LEGION') && (
+                  <button
+                    type="button"
+                    onClick={onOpenCombatTab}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-700/70 bg-red-950/70 px-3.5 py-2 text-xs font-semibold text-red-100 hover:bg-red-900/70"
+                  >
+                    <Swords className="h-4 w-4" />
+                    Abrir Calculadora de Combate (E)
+                  </button>
+                )}
               </div>
             )}
           </div>

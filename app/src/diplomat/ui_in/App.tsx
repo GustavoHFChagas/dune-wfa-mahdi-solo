@@ -3,6 +3,7 @@ import {
   BookOpen,
   Compass,
   Dices,
+  HelpCircle,
   Map as MapIcon,
   RotateCcw,
   Swords,
@@ -13,12 +14,14 @@ import {
   SIETCH_LABELS,
 } from '../../adapters/labels_adapter';
 import type { GameController } from '../../controllers/game_controller';
-import type { GameSession, WizardFlowId } from '../../models/game';
+import type { BotAutonomousDecision } from '../../models/board';
+import type { ActionDieFace, GameSession, WizardFlowId } from '../../models/game';
 import { BotTurnTab } from './components/BotTurnTab';
 import { CombatSpiceTab } from './components/CombatSpiceTab';
 import { SietchIcon } from './components/DuneIcons';
 import { RoundTab } from './components/RoundTab';
 import { RulesSettingsTab } from './components/RulesSettingsTab';
+import { TableHelperModal } from './components/TableHelperModal';
 import { MapTab } from './map/MapTab';
 
 interface AppProps {
@@ -36,6 +39,9 @@ export function App({ controller }: AppProps) {
   const [wizardFlow, setWizardFlow] = useState<WizardFlowId>('A_LEADERSHIP_STRATEGY');
   const [wizardNodeId, setWizardNodeId] = useState<string>('a1-start');
   const [confirmHeaderReset, setConfirmHeaderReset] = useState<boolean>(false);
+  const [helperOpen, setHelperOpen] = useState<boolean>(false);
+  const [mapPreviewDecision, setMapPreviewDecision] =
+    useState<BotAutonomousDecision | null>(null);
 
   useEffect(() => {
     void controller.loadOrCreateSession().then(setSession);
@@ -63,6 +69,24 @@ export function App({ controller }: AppProps) {
     setWizardFlow(flow);
     setWizardNodeId(entry.id);
     setActiveTab('BOT');
+  }
+
+  function openMapWithMode(mode: 'NONE' | 'HARVESTERS' | 'AIR') {
+    if (!session) return;
+    if (mode === 'HARVESTERS') {
+      setMapPreviewDecision(controller.planAutonomousHarvesters(session));
+    } else if (mode === 'AIR') {
+      setMapPreviewDecision(controller.planAutonomousAirVehicles(session));
+    } else {
+      setMapPreviewDecision(null);
+    }
+    setActiveTab('MAP');
+  }
+
+  function openMapForDie(face: ActionDieFace) {
+    if (!session) return;
+    setMapPreviewDecision(controller.planAutonomousActionForDie(session, face));
+    setActiveTab('MAP');
   }
 
   if (!session) {
@@ -134,6 +158,16 @@ export function App({ controller }: AppProps) {
 
             <button
               type="button"
+              onClick={() => setHelperOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-800/70 bg-amber-950/50 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+              title="Abrir Guia de Mesa (passo a passo)"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Guia</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleUndo}
               disabled={undoStack.length === 0}
               className="inline-flex items-center gap-1 rounded-xl border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-200 hover:bg-stone-800 disabled:opacity-35"
@@ -163,6 +197,7 @@ export function App({ controller }: AppProps) {
                   onClick={() => {
                     setConfirmHeaderReset(false);
                     setUndoStack([]);
+                    setMapPreviewDecision(null);
                     setActiveTab('ROUND');
                     void controller.resetSession().then(setSession);
                   }}
@@ -252,6 +287,8 @@ export function App({ controller }: AppProps) {
               applySessionUpdate(controller.toggleDestroyedSietch(session, sietch))
             }
             onOpenWizard={openWizardFlow}
+            onOpenBotTurn={() => setActiveTab('BOT')}
+            onOpenMapAction={openMapWithMode}
             onOpenSpiceOptimizer={() => setActiveTab('COMBAT')}
           />
         )}
@@ -260,6 +297,8 @@ export function App({ controller }: AppProps) {
           <MapTab
             controller={controller}
             session={session}
+            previewDecision={mapPreviewDecision}
+            onPreviewDecisionChange={setMapPreviewDecision}
             onUpdateArea={(areaId, nextArea) =>
               applySessionUpdate(
                 controller.updateAreaState(session, areaId, nextArea),
@@ -276,6 +315,7 @@ export function App({ controller }: AppProps) {
             onResetBoard={() =>
               applySessionUpdate(controller.resetBoardToSetup(session))
             }
+            onOpenCombatTab={() => setActiveTab('COMBAT')}
           />
         )}
 
@@ -334,6 +374,7 @@ export function App({ controller }: AppProps) {
             onToggleHawatScheming={() =>
               applySessionUpdate(controller.toggleHawatScheming(session))
             }
+            onOpenMapForDie={openMapForDie}
           />
         )}
 
@@ -373,6 +414,12 @@ export function App({ controller }: AppProps) {
           />
         )}
       </main>
+
+      {/* Modal do Guia de Mesa (Helper) */}
+      <TableHelperModal
+        open={helperOpen}
+        onClose={() => setHelperOpen(false)}
+      />
 
       {/* Navegação Mobile fixa inferior (Android portrait 390x844) */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-amber-900/50 bg-stone-950/95 backdrop-blur grid grid-cols-5 gap-1 px-1.5 py-2">

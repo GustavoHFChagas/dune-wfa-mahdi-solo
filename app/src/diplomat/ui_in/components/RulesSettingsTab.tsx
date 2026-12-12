@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { BookOpen, Download, RotateCcw, Settings, Upload } from 'lucide-react';
+import { BookOpen, Download, HelpCircle, RotateCcw, Settings, Upload } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
 import type { GameConfig, GameSession } from '../../../models/game';
+import { TableHelperContent } from './TableHelperModal';
 
 interface RulesSettingsTabProps {
   readonly controller: GameController;
@@ -20,6 +21,7 @@ export function RulesSettingsTab({
   onResetSession,
   onImportSessionJson,
 }: RulesSettingsTabProps) {
+  const [sectionView, setSectionView] = useState<'GUIDE' | 'RULES'>('GUIDE');
   const [selectedTag, setSelectedTag] = useState<(typeof RULE_TAGS)[number]>('TODAS');
   const [jsonBuffer, setJsonBuffer] = useState<string>('');
   const [ioMessage, setIoMessage] = useState<string | null>(null);
@@ -54,55 +56,81 @@ export function RulesSettingsTab({
 
   return (
     <div className="space-y-4">
-      {/* Regras Especiais Mahdi */}
+      {/* Alternador: Guia de Mesa (Passo a Passo) vs Regras Especiais Mahdi */}
       <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-amber-400">
-          <BookOpen className="h-5 w-5" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider">
-            Regras Especiais — Mahdi Solo Mode
-          </h2>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setSectionView('GUIDE')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+              sectionView === 'GUIDE'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-950 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <HelpCircle className="h-4 w-4" />
+            Guia de Mesa (Fase a Fase)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionView('RULES')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+              sectionView === 'RULES'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-950 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            Regras Especiais Mahdi
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {RULE_TAGS.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => setSelectedTag(tag)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                selectedTag === tag
-                  ? 'bg-amber-600 text-stone-950'
-                  : 'border border-stone-800 bg-stone-950 text-stone-400 hover:text-stone-200'
-              }`}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
+        {sectionView === 'GUIDE' ? (
+          <TableHelperContent />
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              {RULE_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedTag(tag)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    selectedTag === tag
+                      ? 'bg-amber-600 text-stone-950'
+                      : 'border border-stone-800 bg-stone-950 text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
 
-        <div className="space-y-2.5">
-          {filteredRules.map((rule) => (
-            <article
-              key={rule.id}
-              className="rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-amber-100">
-                  {rule.title}
-                </h3>
-                <span className="rounded bg-amber-950/90 border border-amber-800/50 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                  {rule.tag}
-                </span>
-              </div>
-              <p className="text-xs font-medium text-amber-200/90">{rule.summary}</p>
-              <ul className="space-y-1 text-xs text-stone-300">
-                {rule.details.map((line) => (
-                  <li key={line}>• {line}</li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
+            <div className="space-y-2.5">
+              {filteredRules.map((rule) => (
+                <article
+                  key={rule.id}
+                  className="rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-amber-100">
+                      {rule.title}
+                    </h3>
+                    <span className="rounded bg-amber-950/90 border border-amber-800/50 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      {rule.tag}
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-amber-200/90">{rule.summary}</p>
+                  <ul className="space-y-1 text-xs text-stone-300">
+                    {rule.details.map((line) => (
+                      <li key={line}>• {line}</li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
       </section>
 
       {/* Configurações & Backup da Partida */}
