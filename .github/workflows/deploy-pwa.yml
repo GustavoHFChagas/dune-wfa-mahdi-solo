@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify-and-build:
+  ci:
+    name: CI (Lint, Typecheck, Tests & Build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,29 +46,42 @@ jobs:
       - name: Unit Tests (Vitest)
         run: npm test
 
-      - name: Setup Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-
-      - name: Build PWA for GitHub Pages
+      - name: Build PWA
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: npm run build
 
-      - name: Upload Pages artifact
+      - name: Upload dist for deploy
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
+          name: pwa-dist
           path: app/dist
+          retention-days: 1
 
   deploy:
+    name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request'
-    needs: verify-and-build
+    needs: ci
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Download built PWA
+        uses: actions/download-artifact@v4
+        with:
+          name: pwa-dist
+          path: app/dist
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
