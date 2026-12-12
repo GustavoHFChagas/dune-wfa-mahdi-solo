@@ -3,6 +3,7 @@ import {
   BookOpen,
   Compass,
   Dices,
+  Map as MapIcon,
   RotateCcw,
   Swords,
   Undo2,
@@ -18,12 +19,13 @@ import { CombatSpiceTab } from './components/CombatSpiceTab';
 import { SietchIcon } from './components/DuneIcons';
 import { RoundTab } from './components/RoundTab';
 import { RulesSettingsTab } from './components/RulesSettingsTab';
+import { MapTab } from './map/MapTab';
 
 interface AppProps {
   readonly controller: GameController;
 }
 
-type MainTab = 'ROUND' | 'BOT' | 'COMBAT' | 'RULES';
+type MainTab = 'ROUND' | 'MAP' | 'BOT' | 'COMBAT' | 'RULES';
 
 const MAX_UNDO_HISTORY = 30;
 
@@ -181,16 +183,17 @@ export function App({ controller }: AppProps) {
         </div>
 
         {/* Navegação Desktop */}
-        <nav className="mx-auto max-w-4xl hidden sm:grid grid-cols-4 gap-2 pt-2.5">
+        <nav className="mx-auto max-w-4xl hidden sm:grid grid-cols-5 gap-2 pt-2.5">
           {(
             [
               { id: 'ROUND', label: 'Round & TSMF', icon: Compass },
+              { id: 'MAP', label: 'Mapa & Bot', icon: MapIcon },
               {
                 id: 'BOT',
-                label: `Turno Bot (${stats.remainingDice}d)`,
+                label: `Turno (${stats.remainingDice}d)`,
                 icon: Dices,
               },
-              { id: 'COMBAT', label: 'Combate & Especiaria', icon: Swords },
+              { id: 'COMBAT', label: 'Combate & Spice', icon: Swords },
               { id: 'RULES', label: 'Regras & Config', icon: BookOpen },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
@@ -250,6 +253,29 @@ export function App({ controller }: AppProps) {
             }
             onOpenWizard={openWizardFlow}
             onOpenSpiceOptimizer={() => setActiveTab('COMBAT')}
+          />
+        )}
+
+        {activeTab === 'MAP' && (
+          <MapTab
+            controller={controller}
+            session={session}
+            onUpdateArea={(areaId, nextArea) =>
+              applySessionUpdate(
+                controller.updateAreaState(session, areaId, nextArea),
+              )
+            }
+            onSetAirZone={(airZoneId, vehicle) =>
+              applySessionUpdate(
+                controller.setAirZoneVehicle(session, airZoneId, vehicle),
+              )
+            }
+            onApplyBoardState={(nextBoard) =>
+              applySessionUpdate(controller.applyBoardState(session, nextBoard))
+            }
+            onResetBoard={() =>
+              applySessionUpdate(controller.resetBoardToSetup(session))
+            }
           />
         )}
 
@@ -349,10 +375,11 @@ export function App({ controller }: AppProps) {
       </main>
 
       {/* Navegação Mobile fixa inferior (Android portrait 390x844) */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-amber-900/50 bg-stone-950/95 backdrop-blur grid grid-cols-4 gap-1 px-2 py-2">
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-amber-900/50 bg-stone-950/95 backdrop-blur grid grid-cols-5 gap-1 px-1.5 py-2">
         {(
           [
             { id: 'ROUND', label: 'Round', icon: Compass },
+            { id: 'MAP', label: 'Mapa', icon: MapIcon },
             { id: 'BOT', label: `Bot (${stats.remainingDice}d)`, icon: Dices },
             { id: 'COMBAT', label: 'Combate', icon: Swords },
             { id: 'RULES', label: 'Regras', icon: BookOpen },

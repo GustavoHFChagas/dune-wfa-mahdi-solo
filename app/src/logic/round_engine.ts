@@ -10,6 +10,7 @@ import {
   type RoundPhase,
   type SietchId,
 } from '../models/game';
+import { createInitialBoardState } from './arrakis_map';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
   drawRoundTacticalCards,
@@ -57,6 +58,7 @@ export function createInitialGameSession(
     targetSietchCard: null,
     destroyedSietches: [],
     hawatSchemingSetAside: false,
+    board: createInitialBoardState(),
     config: {
       combatEndRule: 'OFFICIAL_HALF',
     },
@@ -222,12 +224,23 @@ export function applySpiceHarvestToSession(
     session.spiceReserve,
     session.imperiumLevels,
   );
+  // Fase 4 remove todos os Harvesters que coletaram especiaria do tabuleiro
+  const clearedHarvestersAreas = Object.fromEntries(
+    Object.entries(session.board.areas).map(([id, area]) => [
+      id,
+      area.hasHarvester ? { ...area, hasHarvester: false } : area,
+    ]),
+  );
   return {
     ...session,
     imperiumLevels: plan.newLevels,
     activeBans: plan.activeBans,
     spiceReserve: plan.newSpiceReserve,
     supremacy: Math.min(10, session.supremacy + plan.supremacyGained),
+    board: {
+      ...session.board,
+      areas: clearedHarvestersAreas,
+    },
   };
 }
 
@@ -235,6 +248,7 @@ export function applySpiceHarvestToSession(
  * Fase 5 (Round End) → Próximo Round:
  * - Avança Supremacy +1 (máx. 10)
  * - Reembaralha todas as 8 Cartas Táticas
+ * - Remove todos os Ornithopters e Carryalls das Air Zones
  * - Limpa dados gastos e bônus de BG do round
  * - Mantém Reinforcements Deck (nunca descartado no solo!) e Regeneration Tank
  */
@@ -256,6 +270,19 @@ export function finishRoundAndStartNext(
     tacticalDiscard: [],
     harvestingSectorCard: null,
     targetSietchCard: null,
+    board: {
+      ...session.board,
+      airZones: {
+        AZ_NW_BORDER: null,
+        AZ_NE_BORDER: null,
+        AZ_SE_BORDER: null,
+        AZ_SW_BORDER: null,
+        AZ_CENTRAL_N: null,
+        AZ_CENTRAL_E: null,
+        AZ_CENTRAL_S: null,
+        AZ_CENTRAL_W: null,
+      },
+    },
   };
 }
 

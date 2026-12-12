@@ -1,0 +1,112 @@
+import type { LegionComposition, SectorId, SietchId } from './game';
+
+export type MapSectorId =
+  | 'OUTER_NW'
+  | 'OUTER_NE'
+  | 'OUTER_SE'
+  | 'OUTER_SW'
+  | 'CENTRAL_NW'
+  | 'CENTRAL_NE'
+  | 'CENTRAL_SE'
+  | 'CENTRAL_SW';
+
+export type TerrainType =
+  | 'DEEP_DESERT'
+  | 'DESERT'
+  | 'MINOR_ERG'
+  | 'MOUNTAIN'
+  | 'PLATEAU';
+
+export type AirZoneId =
+  | 'AZ_NW_BORDER'
+  | 'AZ_NE_BORDER'
+  | 'AZ_SE_BORDER'
+  | 'AZ_SW_BORDER'
+  | 'AZ_CENTRAL_N'
+  | 'AZ_CENTRAL_E'
+  | 'AZ_CENTRAL_S'
+  | 'AZ_CENTRAL_W';
+
+export type AirVehicleType = 'CARRYALL' | 'ORNITHOPTER' | null;
+
+export interface MapAreaSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly sector: MapSectorId;
+  /** Polo Norte pertence simultaneamente aos 4 setores centrais */
+  readonly isAllCentral?: boolean;
+  readonly terrain: TerrainType;
+  /** Coordenadas no espaço SVG 1000x700 */
+  readonly x: number;
+  readonly y: number;
+  readonly neighbors: readonly string[];
+  readonly settlement?: {
+    readonly name: string;
+    readonly rank: 1 | 2 | 3;
+  };
+  readonly sietchId?: SietchId;
+}
+
+export interface AirZoneSpec {
+  readonly id: AirZoneId;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly connectedSectors: readonly [MapSectorId, MapSectorId];
+  readonly isCentralToCentral: boolean;
+}
+
+export interface AreaBoardState {
+  readonly harkonnenLegion: LegionComposition | null;
+  readonly atreidesLegion: LegionComposition | null;
+  readonly hasHarvester: boolean;
+  readonly hasWormsign: boolean;
+  readonly hasSandworm: boolean;
+  readonly settlementDestroyed: boolean;
+  readonly sietchRank: 1 | 2 | 3;
+}
+
+export interface BoardState {
+  readonly areas: Readonly<Record<string, AreaBoardState>>;
+  readonly airZones: Readonly<Record<AirZoneId, AirVehicleType>>;
+}
+
+export interface DecisionArrow {
+  readonly fromAreaId: string;
+  readonly toAreaId: string;
+  readonly usedOrnithopter?: boolean;
+  readonly label?: string;
+}
+
+export type BotDecisionKind =
+  | 'VEHICLE_HARVESTERS'
+  | 'VEHICLE_AIR'
+  | 'ATTACK_SIETCH'
+  | 'ATTACK_LEGION'
+  | 'MOVE_LEGIONS'
+  | 'DEPLOY'
+  | 'HOUSE'
+  | 'NO_ACTION';
+
+export interface BotAutonomousDecision {
+  readonly kind: BotDecisionKind;
+  readonly title: string;
+  readonly summary: string;
+  readonly reasons: readonly string[];
+  readonly highlightedAreaIds: readonly string[];
+  readonly highlightedAirZoneIds: readonly AirZoneId[];
+  readonly arrows: readonly DecisionArrow[];
+  readonly proposedBoardState: BoardState;
+  readonly targetSectorHint?: SectorId;
+}
+
+export const STACKING_LIMIT = 6;
+
+export const EMPTY_LEGION_COMPOSITION: LegionComposition = {
+  regularUnits: 0,
+  eliteUnits: 0,
+  specialEliteUnits: 0,
+  genericLeaders: 0,
+  namedLeaders: 0,
+  deploymentTokens: 0,
+};

@@ -69,8 +69,45 @@ export const namedLeaderWireSchema = z.enum([
 
 export const planningDeckSideWireSchema = z.enum(['HARKONNEN', 'CORRINO']);
 
+export const legionCompositionWireSchema = z.object({
+  regularUnits: z.number().int().min(0),
+  eliteUnits: z.number().int().min(0),
+  specialEliteUnits: z.number().int().min(0),
+  genericLeaders: z.number().int().min(0),
+  namedLeaders: z.number().int().min(0),
+  deploymentTokens: z.number().int().min(0),
+});
+
+export const areaBoardStateWireSchema = z.object({
+  harkonnenLegion: legionCompositionWireSchema.nullable(),
+  atreidesLegion: legionCompositionWireSchema.nullable(),
+  hasHarvester: z.boolean(),
+  hasWormsign: z.boolean(),
+  hasSandworm: z.boolean(),
+  settlementDestroyed: z.boolean(),
+  sietchRank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+});
+
+export const airVehicleWireSchema = z
+  .enum(['CARRYALL', 'ORNITHOPTER'])
+  .nullable();
+
+export const boardStateWireSchema = z.object({
+  areas: z.record(z.string(), areaBoardStateWireSchema),
+  airZones: z.object({
+    AZ_NW_BORDER: airVehicleWireSchema,
+    AZ_NE_BORDER: airVehicleWireSchema,
+    AZ_SE_BORDER: airVehicleWireSchema,
+    AZ_SW_BORDER: airVehicleWireSchema,
+    AZ_CENTRAL_N: airVehicleWireSchema,
+    AZ_CENTRAL_E: airVehicleWireSchema,
+    AZ_CENTRAL_S: airVehicleWireSchema,
+    AZ_CENTRAL_W: airVehicleWireSchema,
+  }),
+});
+
 export const gameSessionWireSchema = z.object({
-  schemaVersion: z.literal(2),
+  schemaVersion: z.union([z.literal(2), z.literal(3)]),
   id: z.string().min(1),
   round: z.number().int().min(1),
   phase: roundPhaseWireSchema,
@@ -101,6 +138,7 @@ export const gameSessionWireSchema = z.object({
   targetSietchCard: tacticalCardWireSchema.nullable(),
   destroyedSietches: z.array(sietchIdWireSchema),
   hawatSchemingSetAside: z.boolean(),
+  board: boardStateWireSchema.optional(),
   config: z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),
   }),

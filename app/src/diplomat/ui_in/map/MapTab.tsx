@@ -1,0 +1,567 @@
+import { useState } from 'react';
+import {
+  Check,
+  Cpu,
+  RotateCcw,
+  Trash2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import type { GameController } from '../../../controllers/game_controller';
+import {
+  EMPTY_LEGION_COMPOSITION,
+  type AirVehicleType,
+  type AirZoneId,
+  type AreaBoardState,
+  type BoardState,
+  type BotAutonomousDecision,
+} from '../../../models/board';
+import type {
+  ActionDieFace,
+  GameSession,
+  LegionComposition,
+} from '../../../models/game';
+import {
+  ActionDieFaceIcon,
+  HarvesterIcon,
+  OrnithopterIcon,
+} from '../components/DuneIcons';
+import { ArrakisSvgMap } from './ArrakisSvgMap';
+
+interface MapTabProps {
+  readonly controller: GameController;
+  readonly session: GameSession;
+  readonly onUpdateArea: (areaId: string, nextArea: AreaBoardState) => void;
+  readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
+  readonly onApplyBoardState: (nextBoard: BoardState) => void;
+  readonly onResetBoard: () => void;
+}
+
+function MiniStepper({
+  label,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: number;
+  readonly onChange: (next: number) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-0.5">
+      <span className="text-[11px] text-stone-300">{label}</span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(0, value - 1))}
+          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200"
+        >
+          -
+        </button>
+        <span className="w-5 text-center text-xs font-bold text-amber-100">
+          {value}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(value + 1)}
+          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function normalizeLegion(legion: LegionComposition): LegionComposition | null {
+  const total =
+    legion.regularUnits +
+    legion.eliteUnits +
+    legion.specialEliteUnits +
+    legion.genericLeaders +
+    legion.namedLeaders +
+    legion.deploymentTokens;
+  return total === 0 ? null : legion;
+}
+
+export function MapTab({
+  controller,
+  session,
+  onUpdateArea,
+  onSetAirZone,
+  onApplyBoardState,
+  onResetBoard,
+}: MapTabProps) {
+  const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
+  const [previewDecision, setPreviewDecision] =
+    useState<BotAutonomousDecision | null>(null);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
+
+  const areas = controller.getMapAreas();
+  const airZones = controller.getMapAirZones();
+  const selectedSpec = selectedAreaId
+    ? areas.find((a) => a.id === selectedAreaId) ?? null
+    : null;
+  const selectedState = selectedAreaId
+    ? session.board.areas[selectedAreaId] ?? null
+    : null;
+
+  function handleCycleAirZone(azId: AirZoneId) {
+    const current = session.board.airZones[azId];
+    const next: AirVehicleType =
+      current === null
+        ? 'CARRYALL'
+        : current === 'CARRYALL'
+          ? 'ORNITHOPTER'
+          : null;
+    setPreviewDecision(null);
+    onSetAirZone(azId, next);
+  }
+
+  function runAutonomousDie(face: ActionDieFace) {
+    const decision = controller.planAutonomousActionForDie(session, face);
+    setPreviewDecision(decision);
+  }
+
+  function updateLegionField(
+    side: 'harkonnenLegion' | 'atreidesLegion',
+    field: keyof LegionComposition,
+    value: number,
+  ) {
+    if (!selectedAreaId || !selectedState) return;
+    const base = selectedState[side] ?? EMPTY_LEGION_COMPOSITION;
+    const updated = normalizeLegion({ ...base, [field]: value });
+    setPreviewDecision(null);
+    onUpdateArea(selectedAreaId, { ...selectedState, [side]: updated });
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Painel do Bot Autônomo */}
+      <section className="rounded-2xl border border-amber-800/50 bg-stone-900/80 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-400">
+            <Cpu className="h-5 w-5" />
+            <h2 className="text-sm font-semibold uppercase tracking-wider">
+              Bot Autônomo (Grafo de Arrakis)
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setZoomPercent((z) => Math.max(100, z - 35))}
+              className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-950 flex items-center justify-center text-stone-300"
+              title="Reduzir zoom"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </button>
+            <span className="text-[11px] font-semibold text-stone-400 w-10 text-center">
+              {zoomPercent}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoomPercent((z) => Math.min(205, z + 35))}
+              className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-950 flex items-center justify-center text-stone-300"
+              title="Aumentar zoom"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewDecision(null);
+                onResetBoard();
+              }}
+              className="ml-1 inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-950 px-2.5 py-1.5 text-[11px] font-semibold text-stone-300 hover:bg-stone-800"
+              title="Restaurar peças para Setup inicial"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Setup
+            </button>
+          </div>
+        </div>
+
+        <p className="text-xs text-stone-400">
+          Toque em uma ação abaixo para o Bot calcular automaticamente a jogada ótima
+          com base no tabuleiro atual, [HS], [TS] e Air Zones. Toque nas Air Zones (AZ)
+          para alternar Carryall (C) / Ornithopter (O).
+        </p>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewDecision(controller.planAutonomousHarvesters(session))
+            }
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
+          >
+            <HarvesterIcon className="h-4 w-4 text-amber-400" />
+            1a Harvesters
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewDecision(controller.planAutonomousAirVehicles(session))
+            }
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
+          >
+            <OrnithopterIcon className="h-4 w-4 text-sky-400" />
+            1b Veículos Ar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAutonomousDie('LEADERSHIP')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-900/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-red-200 hover:border-red-500"
+          >
+            <ActionDieFaceIcon face="LEADERSHIP" className="h-4 w-4 text-amber-400" />
+            Leadership
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAutonomousDie('STRATEGY')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-900/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-red-200 hover:border-red-500"
+          >
+            <ActionDieFaceIcon face="STRATEGY" className="h-4 w-4 text-amber-400" />
+            Strategy
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAutonomousDie('DEPLOYMENT')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
+          >
+            <ActionDieFaceIcon face="DEPLOYMENT" className="h-4 w-4 text-amber-400" />
+            Deployment
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAutonomousDie('HOUSE')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
+          >
+            <ActionDieFaceIcon face="HOUSE" className="h-4 w-4 text-amber-400" />
+            House
+          </button>
+        </div>
+
+        {/* Cartão de Preview da Decisão Autônoma */}
+        {previewDecision && (
+          <div className="rounded-xl border border-amber-500/60 bg-gradient-to-br from-amber-950/60 to-stone-950 p-3.5 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-bold text-amber-200">
+                  {previewDecision.title}
+                </p>
+                <p className="text-xs text-stone-200 mt-0.5">
+                  {previewDecision.summary}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewDecision(null)}
+                className="rounded-lg p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                title="Fechar preview"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <ul className="space-y-1 text-xs text-stone-300 bg-stone-950/70 rounded-lg p-2.5 border border-stone-800">
+              {previewDecision.reasons.map((r, i) => (
+                <li key={`${r}-${i}`}>• {r}</li>
+              ))}
+            </ul>
+
+            {previewDecision.kind !== 'NO_ACTION' && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyBoardState(previewDecision.proposedBoardState);
+                    setPreviewDecision(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                >
+                  <Check className="h-4 w-4" />
+                  Aplicar jogada do Bot no Mapa
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Mapa Interativo SVG */}
+      <ArrakisSvgMap
+        areas={areas}
+        airZones={airZones}
+        board={previewDecision ? previewDecision.proposedBoardState : session.board}
+        destroyedSietches={session.destroyedSietches}
+        targetSietchId={session.targetSietchCard?.targetSietch ?? null}
+        selectedAreaId={selectedAreaId}
+        previewDecision={previewDecision}
+        zoomPercent={zoomPercent}
+        onSelectArea={setSelectedAreaId}
+        onCycleAirZone={handleCycleAirZone}
+      />
+
+      {/* Legenda compacta */}
+      <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-400 px-1">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full bg-[#b4782a]" /> Deep Desert
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full bg-[#d6a456]" /> Desert
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full bg-[#d9d3be]" /> Minor Erg
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full bg-[#78716c]" /> Mountain
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full bg-[#84a05a]" /> Plateau
+        </span>
+        <span className="text-amber-300 font-semibold">
+          H# = CP Harkonnen · A# = CP Atreides · C = Carryall · O = Ornithopter
+        </span>
+      </div>
+
+      {/* Inspetor / Editor da Área Selecionada */}
+      {selectedSpec && selectedState && (
+        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-amber-100">
+                {selectedSpec.name}
+              </h3>
+              <p className="text-[11px] text-stone-400">
+                Setor: {selectedSpec.isAllCentral ? 'ALL CENTRAL' : selectedSpec.sector}{' '}
+                · Terreno: {selectedSpec.terrain}
+                {selectedSpec.settlement
+                  ? ` · Settlement Rank ${selectedSpec.settlement.rank}`
+                  : ''}
+                {selectedSpec.sietchId ? ` · Sietch (${selectedSpec.sietchId})` : ''}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateArea(selectedSpec.id, {
+                    ...selectedState,
+                    hasHarvester: !selectedState.hasHarvester,
+                  })
+                }
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                  selectedState.hasHarvester
+                    ? 'border-amber-500 bg-amber-600/20 text-amber-200'
+                    : 'border-stone-700 bg-stone-950 text-stone-400'
+                }`}
+              >
+                Harvester: {selectedState.hasHarvester ? 'Sim' : 'Não'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateArea(selectedSpec.id, {
+                    ...selectedState,
+                    hasWormsign: !selectedState.hasWormsign,
+                  })
+                }
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                  selectedState.hasWormsign
+                    ? 'border-yellow-600 bg-yellow-950/60 text-yellow-200'
+                    : 'border-stone-700 bg-stone-950 text-stone-400'
+                }`}
+              >
+                Wormsign
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateArea(selectedSpec.id, {
+                    ...selectedState,
+                    hasSandworm: !selectedState.hasSandworm,
+                  })
+                }
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                  selectedState.hasSandworm
+                    ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                    : 'border-stone-700 bg-stone-950 text-stone-400'
+                }`}
+              >
+                Sandworm
+              </button>
+
+              {selectedSpec.sietchId && (
+                <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-900 bg-stone-950 px-2 py-0.5 text-xs">
+                  <span className="text-emerald-300">Rank:</span>
+                  {([1, 2, 3] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() =>
+                        onUpdateArea(selectedSpec.id, {
+                          ...selectedState,
+                          sietchRank: r,
+                        })
+                      }
+                      className={`h-5 w-5 rounded text-[11px] font-bold ${
+                        selectedState.sietchRank === r
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-stone-400'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {selectedSpec.settlement && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateArea(selectedSpec.id, {
+                      ...selectedState,
+                      settlementDestroyed: !selectedState.settlementDestroyed,
+                    })
+                  }
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                    selectedState.settlementDestroyed
+                      ? 'border-red-600 bg-red-950/60 text-red-200'
+                      : 'border-stone-700 bg-stone-950 text-stone-400'
+                  }`}
+                >
+                  {selectedState.settlementDestroyed
+                    ? 'Settlement Destruído'
+                    : 'Settlement Ativo'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Editor Legião Harkonnen */}
+            <div className="rounded-xl border border-red-900/50 bg-stone-950/80 p-3 space-y-1">
+              <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+                <span className="text-xs font-bold uppercase text-red-300">
+                  Harkonnen (Bot)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateArea(selectedSpec.id, {
+                      ...selectedState,
+                      harkonnenLegion: null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] text-stone-400 hover:text-red-300"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Limpar
+                </button>
+              </div>
+              <MiniStepper
+                label="Regular Units"
+                value={selectedState.harkonnenLegion?.regularUnits ?? 0}
+                onChange={(v) => updateLegionField('harkonnenLegion', 'regularUnits', v)}
+              />
+              <MiniStepper
+                label="Elite Units"
+                value={selectedState.harkonnenLegion?.eliteUnits ?? 0}
+                onChange={(v) => updateLegionField('harkonnenLegion', 'eliteUnits', v)}
+              />
+              <MiniStepper
+                label="Sardaukar Units"
+                value={selectedState.harkonnenLegion?.specialEliteUnits ?? 0}
+                onChange={(v) =>
+                  updateLegionField('harkonnenLegion', 'specialEliteUnits', v)
+                }
+              />
+              <MiniStepper
+                label="Bashar Leaders"
+                value={selectedState.harkonnenLegion?.genericLeaders ?? 0}
+                onChange={(v) => updateLegionField('harkonnenLegion', 'genericLeaders', v)}
+              />
+              <MiniStepper
+                label="Named Leaders"
+                value={selectedState.harkonnenLegion?.namedLeaders ?? 0}
+                onChange={(v) => updateLegionField('harkonnenLegion', 'namedLeaders', v)}
+              />
+              <MiniStepper
+                label="Deployment Tokens (2 CP)"
+                value={selectedState.harkonnenLegion?.deploymentTokens ?? 0}
+                onChange={(v) =>
+                  updateLegionField('harkonnenLegion', 'deploymentTokens', v)
+                }
+              />
+            </div>
+
+            {/* Editor Legião Atreides */}
+            <div className="rounded-xl border border-emerald-900/50 bg-stone-950/80 p-3 space-y-1">
+              <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+                <span className="text-xs font-bold uppercase text-emerald-300">
+                  Atreides (Você)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateArea(selectedSpec.id, {
+                      ...selectedState,
+                      atreidesLegion: null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] text-stone-400 hover:text-emerald-300"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Limpar
+                </button>
+              </div>
+              <MiniStepper
+                label="Regular Units"
+                value={selectedState.atreidesLegion?.regularUnits ?? 0}
+                onChange={(v) => updateLegionField('atreidesLegion', 'regularUnits', v)}
+              />
+              <MiniStepper
+                label="Elite Units"
+                value={selectedState.atreidesLegion?.eliteUnits ?? 0}
+                onChange={(v) => updateLegionField('atreidesLegion', 'eliteUnits', v)}
+              />
+              <MiniStepper
+                label="Fedaykin Units"
+                value={selectedState.atreidesLegion?.specialEliteUnits ?? 0}
+                onChange={(v) =>
+                  updateLegionField('atreidesLegion', 'specialEliteUnits', v)
+                }
+              />
+              <MiniStepper
+                label="Naib Leaders"
+                value={selectedState.atreidesLegion?.genericLeaders ?? 0}
+                onChange={(v) => updateLegionField('atreidesLegion', 'genericLeaders', v)}
+              />
+              <MiniStepper
+                label="Named Leaders"
+                value={selectedState.atreidesLegion?.namedLeaders ?? 0}
+                onChange={(v) => updateLegionField('atreidesLegion', 'namedLeaders', v)}
+              />
+              <MiniStepper
+                label="Deployment Tokens (2 CP)"
+                value={selectedState.atreidesLegion?.deploymentTokens ?? 0}
+                onChange={(v) =>
+                  updateLegionField('atreidesLegion', 'deploymentTokens', v)
+                }
+              />
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

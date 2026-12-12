@@ -5,6 +5,20 @@ import {
 import type { RngPort } from '../diplomat/rng_out';
 import type { StoragePort } from '../diplomat/storage_out';
 import {
+  ARRAKIS_AIR_ZONES,
+  ARRAKIS_AREAS,
+  createInitialBoardState,
+} from '../logic/arrakis_map';
+import {
+  decideDeploymentAction,
+  decideHouseAction,
+  decideLeadershipOrStrategyAction,
+} from '../logic/bot_actions';
+import {
+  planAirVehiclesPlacement,
+  planHarvestersPlacement,
+} from '../logic/bot_vehicles';
+import {
   allocateHarkonnenCasualties,
   calculateReinforcementDiscard,
   shouldHarkonnenContinueAttack,
@@ -41,6 +55,15 @@ import {
   getWizardNode,
   type SpecialRuleCard,
 } from '../logic/wizard_engine';
+import type {
+  AirVehicleType,
+  AirZoneId,
+  AirZoneSpec,
+  AreaBoardState,
+  BoardState,
+  BotAutonomousDecision,
+  MapAreaSpec,
+} from '../models/board';
 import type {
   ActionDieFace,
   CasualtyAllocationResult,
@@ -130,7 +153,32 @@ export interface GameController {
     collectedSpice: number,
   ): Promise<GameSession>;
 
-  // Consultas puras expostas para a UI (mantendo ui_in desacoplada de logic/)
+  // Fase 2 — Mapa & Bot Autônomo
+  getMapAreas(): readonly MapAreaSpec[];
+  getMapAirZones(): readonly AirZoneSpec[];
+  updateAreaState(
+    session: GameSession,
+    areaId: string,
+    nextArea: AreaBoardState,
+  ): Promise<GameSession>;
+  setAirZoneVehicle(
+    session: GameSession,
+    airZoneId: AirZoneId,
+    vehicle: AirVehicleType,
+  ): Promise<GameSession>;
+  applyBoardState(
+    session: GameSession,
+    nextBoard: BoardState,
+  ): Promise<GameSession>;
+  resetBoardToSetup(session: GameSession): Promise<GameSession>;
+  planAutonomousHarvesters(session: GameSession): BotAutonomousDecision;
+  planAutonomousAirVehicles(session: GameSession): BotAutonomousDecision;
+  planAutonomousActionForDie(
+    session: GameSession,
+    face: ActionDieFace,
+  ): BotAutonomousDecision;
+
+  // Consultas puras expostas para a UI
   getDerivedStats(session: GameSession): DerivedRoundStats;
   calculateCombatPower(legion: LegionComposition): CombatPowerResult;
   calculateReinforcements(
@@ -169,7 +217,9 @@ export function createGameController(
   return {
     async loadOrCreateSession(): Promise<GameSession> {
       const raw = await storage.loadSession(DEFAULT_SESSION_ID);
-      const parsed = raw ? trySessionWireToModel(raw) : null;
+      const parsed = raw
+        ? trySessionWireToModel(raw, createInitialBoardState())
+        : null;
       if (parsed) {
         return parsed;
       }
@@ -278,6 +328,117 @@ export function createGameController(
       return persist(applySpiceHarvestToSession(session, collectedSpice));
     },
 
+    // === FASE 2: MAPA & BOT AUTÔNOMO ===
+    getMapAreas: () => ARRAKIS_AREAS,
+    getMapAirZones: () => ARRAKIS_AIR_ZONES,
+
+    updateAreaState(session, areaId, nextArea) {
+      return persist({
+        ...session,
+        board: {
+          ...session.board,
+          areas: {
+            ...session.board.areas,
+            [areaId]: nextArea,
+          },
+        },
+      });
+    },
+
+    setAirZoneVehicle(session, airZoneId, vehicle) {
+      return persist({
+        ...session,
+        board: {
+          ...session.board,
+          airZones: {
+            ...session.board.airZones,
+            [airZoneId]: vehicle,
+          },
+        },
+      });
+    },
+
+    applyBoardState(session, nextBoard) {
+      return persist({
+        ...session,
+        board: nextBoard,
+      });
+    },
+
+    resetBoardToSetup(session) {
+      return persist({
+        ...session,
+        board: createInitialBoardState(),
+      });
+    },
+
+    planAutonomousHarvesters(session) {
+      const activeRow = getTsmfActiveRow(session.imperiumLevels);
+      const hs = session.harvestingSectorCard?.harvestingSector ?? 'OUTER_NE';
+      const tsSector = session.targetSietchCard?.targetSietchSector ?? null;
+      return planHarvestersPlacement(
+        session.board,
+        hs,
+        tsSector,
+        session.destroyedSietches,
+        activeRow.harvesters,
+      );
+    },
+
+    planAutonomousAirVehicles(session) {
+      const activeRow = getTsmfActiveRow(session.imperiumLevels);
+      const tsId = session.targetSietchCard?.targetSietch ?? null;
+      return planAirVehiclesPlacement(
+        session.board,
+        tsId,
+        session.destroyedSietches,
+        activeRow.carryalls,
+        activeRow.ornithopters,
+      );
+    },
+
+    planAutonomousActionForDie(session, face) {
+      const tsId = session.targetSietchCard?.targetSietch ?? null;
+      const hs = session.harvestingSectorCard?.harvestingSector ?? 'OUTER_NE';
+      switch (face) {
+        case 'LEADERSHIP':
+        case 'STRATEGY':
+          return decideLeadershipOrStrategyAction(
+            session.board,
+            face,
+            tsId,
+            session.destroyedSietches,
+          );
+        case 'DEPLOYMENT':
+          return decideDeploymentAction(
+            session.board,
+            tsId,
+            session.destroyedSietches,
+          );
+        case 'HOUSE':
+          return decideHouseAction(
+            session.board,
+            hs,
+            tsId,
+            session.destroyedSietches,
+          );
+        case 'MENTAT':
+          return {
+            kind: 'NO_ACTION',
+            title: 'C · Mentat Action (Sacar 2 Planning Cards)',
+            summary: `Saque e jogue 2 cartas começando pelo deck ${getNextMentatDeck(session.lastDiscardDeck) === 'HARKONNEN' ? 'House Harkonnen' : 'Corrino Ally'}.`,
+            reasons: [
+              'As cartas de Mentat variam conforme o texto físico da carta sacada.',
+              'Se a carta mandar mover/atacar/recrutar/colocar veículos, clique no botão correspondente acima (A, B, D ou 1a/1b) para o Bot executar no mapa!',
+            ],
+            highlightedAreaIds: [],
+            highlightedAirZoneIds: [],
+            arrows: [],
+            proposedBoardState: session.board,
+          };
+      }
+    },
+
     getDerivedStats(session) {
       const activeRow = getTsmfActiveRow(session.imperiumLevels);
       const { lockedDice, availableDice } = getHarkonnenRoundDiceBudget(
@@ -309,7 +470,7 @@ export function createGameController(
     async importSessionJson(rawJson) {
       try {
         const parsed = JSON.parse(rawJson) as unknown;
-        const model = trySessionWireToModel(parsed);
+        const model = trySessionWireToModel(parsed, createInitialBoardState());
         if (!model) return null;
         return persist(model);
       } catch {

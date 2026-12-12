@@ -1,9 +1,10 @@
+import type { BoardState } from '../models/board';
 import type { GameSession } from '../models/game';
 import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -36,18 +37,53 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     targetSietchCard: model.targetSietchCard ? { ...model.targetSietchCard } : null,
     destroyedSietches: [...model.destroyedSietches],
     hawatSchemingSetAside: model.hawatSchemingSetAside,
+    board: {
+      areas: Object.fromEntries(
+        Object.entries(model.board.areas).map(([id, area]) => [
+          id,
+          {
+            harkonnenLegion: area.harkonnenLegion
+              ? { ...area.harkonnenLegion }
+              : null,
+            atreidesLegion: area.atreidesLegion ? { ...area.atreidesLegion } : null,
+            hasHarvester: area.hasHarvester,
+            hasWormsign: area.hasWormsign,
+            hasSandworm: area.hasSandworm,
+            settlementDestroyed: area.settlementDestroyed,
+            sietchRank: area.sietchRank,
+          },
+        ]),
+      ),
+      airZones: { ...model.board.airZones },
+    },
     config: {
       combatEndRule: model.config.combatEndRule,
     },
   };
 }
 
-export function trySessionWireToModel(raw: unknown): GameSession | null {
+export function trySessionWireToModel(
+  raw: unknown,
+  fallbackBoard: BoardState,
+): GameSession | null {
   const result = gameSessionWireSchema.safeParse(raw);
   if (!result.success) {
     return null;
   }
   const parsed = result.data;
+  const resolvedBoard: BoardState = parsed.board
+    ? {
+        areas: {
+          ...fallbackBoard.areas,
+          ...parsed.board.areas,
+        },
+        airZones: {
+          ...fallbackBoard.airZones,
+          ...parsed.board.airZones,
+        },
+      }
+    : fallbackBoard;
+
   return {
     id: parsed.id,
     round: parsed.round,
@@ -74,6 +110,7 @@ export function trySessionWireToModel(raw: unknown): GameSession | null {
     targetSietchCard: parsed.targetSietchCard,
     destroyedSietches: parsed.destroyedSietches,
     hawatSchemingSetAside: parsed.hawatSchemingSetAside,
+    board: resolvedBoard,
     config: {
       combatEndRule: parsed.config.combatEndRule,
     },

@@ -1,3 +1,5 @@
+import type { BoardState } from './board';
+
 export type RoundPhase =
   | 'ROUND_START'
   | 'VEHICLE_PLACEMENT_HARVESTERS'
@@ -246,6 +248,7 @@ export interface GameSession {
   readonly targetSietchCard: TacticalCard | null;
   readonly destroyedSietches: readonly SietchId[];
   readonly hawatSchemingSetAside: boolean;
+  readonly board: BoardState;
   readonly config: GameConfig;
 }
 
