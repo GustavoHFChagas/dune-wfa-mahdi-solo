@@ -6,6 +6,7 @@ import {
   HelpCircle,
   Map as MapIcon,
   RotateCcw,
+  Sun,
   Swords,
   Undo2,
 } from 'lucide-react';
@@ -49,6 +50,8 @@ export function App({ controller }: AppProps) {
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
     null,
   );
+  const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
+  const wakeLockSupported = controller.isWakeLockSupported();
 
   useEffect(() => {
     void controller.loadOrCreateSession().then(setSession);
@@ -102,6 +105,24 @@ export function App({ controller }: AppProps) {
     setActiveCombat(context);
     setMapPreviewDecision(null);
     setActiveTab('COMBAT');
+  }
+
+  function handleStartAtreidesCombat(fromAreaId: string, targetAreaId: string) {
+    if (!session) return;
+    const context = controller.buildManualAtreidesCombat(
+      session,
+      fromAreaId,
+      targetAreaId,
+    );
+    if (!context) return;
+    setActiveCombat(context);
+    setMapPreviewDecision(null);
+    setActiveTab('COMBAT');
+  }
+
+  function handleToggleWakeLock() {
+    const nextDesired = !wakeLockActive;
+    void controller.setWakeLockEnabled(nextDesired).then(setWakeLockActive);
   }
 
   function handleApplyCombatOutcomeToMap(outcome: CombatOutcomeInput) {
@@ -177,6 +198,28 @@ export function App({ controller }: AppProps) {
                 +
               </button>
             </div>
+
+            {wakeLockSupported && (
+              <button
+                type="button"
+                onClick={handleToggleWakeLock}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  wakeLockActive
+                    ? 'border-amber-500 bg-amber-600/25 text-amber-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-400 hover:bg-stone-800'
+                }`}
+                title={
+                  wakeLockActive
+                    ? 'Tela travada acesa (Wake Lock ativo) — clique para desativar'
+                    : 'Manter tela acesa durante a partida (Wake Lock)'
+                }
+              >
+                <Sun className={`h-3.5 w-3.5 ${wakeLockActive ? 'text-amber-400' : ''}`} />
+                <span className="hidden sm:inline">
+                  {wakeLockActive ? 'Tela On' : 'Tela'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -338,6 +381,10 @@ export function App({ controller }: AppProps) {
             onResetBoard={() =>
               applySessionUpdate(controller.resetBoardToSetup(session))
             }
+            onMoveAtreides={(fromId, toId) =>
+              applySessionUpdate(controller.moveAtreides(session, fromId, toId))
+            }
+            onStartAtreidesCombat={handleStartAtreidesCombat}
             onStartCombatFromDecision={handleStartCombatFromDecision}
           />
         )}

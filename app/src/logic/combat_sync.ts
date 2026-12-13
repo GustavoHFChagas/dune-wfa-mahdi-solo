@@ -15,7 +15,7 @@ function normalizeSurvivingLegion(
 }
 
 /**
- * Constrói o contexto de combate vinculado ao mapa a partir de uma decisão A1/A2 do Bot.
+ * Constrói o contexto de combate vinculado ao mapa a partir de uma decisão A1/A2 do Bot Harkonnen.
  */
 export function buildCombatContextFromDecision(
   session: GameSession,
@@ -46,6 +46,7 @@ export function buildCombatContextFromDecision(
     !session.destroyedSietches.includes(defenderSpec.sietchId);
 
   return {
+    attackerFaction: 'HARKONNEN',
     attackerAreaId: attackerSpec.id,
     attackerAreaName: attackerSpec.name,
     defenderAreaId: defenderSpec.id,
@@ -53,6 +54,7 @@ export function buildCombatContextFromDecision(
     isSietchAttack,
     sietchId: isSietchAttack ? (defenderSpec.sietchId ?? null) : null,
     sietchRank: defenderState.sietchRank,
+    defendingHarkonnenSettlementRank: 0,
     usedOrnithopterAirZone: decision.highlightedAirZoneIds[0] ?? null,
     initialHarkonnen: attackerState.harkonnenLegion ?? EMPTY_LEGION_COMPOSITION,
     initialAtreides: defenderState.atreidesLegion ?? EMPTY_LEGION_COMPOSITION,
@@ -60,19 +62,56 @@ export function buildCombatContextFromDecision(
 }
 
 /**
- * Aplica o resultado de um combate da Calculadora E de volta ao GameSession & Mapa:
- * - Atualiza baixas das legiões Harkonnen e Atreides.
- * - Consome Ornithopter na Air Zone caso tenha sido usado no ataque A1.
- * - Se `advanceHarkonnenIntoTarget` for true e houver sobreviventes Harkonnen:
- *   - Move a legião Harkonnen para a área alvo (e coloca 2 Deployment Tokens se deixou Settlement Harkonnen ativo!).
- *   - Se a área alvo continha um Sietch ativo: marca como destruído, soma `sietchRank` em Supremacy (máx. 10)
- *     e, se era o [TS] atual, sorteia automaticamente um novo [TS] válido!
+ * Constrói o contexto de combate vinculado ao mapa para um ataque manual do jogador Atreides
+ * contra uma legião ou Settlement Harkonnen.
+ */
+export function buildManualAtreidesCombatContext(
+  session: GameSession,
+  attackerAreaId: string,
+  defenderAreaId: string,
+): ActiveCombatContext | null {
+  const attackerSpec = ARRAKIS_AREA_BY_ID[attackerAreaId];
+  const defenderSpec = ARRAKIS_AREA_BY_ID[defenderAreaId];
+  const attackerState = session.board.areas[attackerAreaId];
+  const defenderState = session.board.areas[defenderAreaId];
+
+  if (!attackerSpec || !defenderSpec || !attackerState || !defenderState) {
+    return null;
+  }
+  if (countLegionUnits(attackerState.atreidesLegion) === 0) {
+    return null;
+  }
+
+  const hasActiveHarkonnenSettlement =
+    defenderSpec.settlement !== undefined && !defenderState.settlementDestroyed;
+
+  return {
+    attackerFaction: 'ATREIDES',
+    attackerAreaId: attackerSpec.id,
+    attackerAreaName: attackerSpec.name,
+    defenderAreaId: defenderSpec.id,
+    defenderAreaName: defenderSpec.name,
+    isSietchAttack: false,
+    sietchId: null,
+    sietchRank: 1,
+    defendingHarkonnenSettlementRank: hasActiveHarkonnenSettlement
+      ? defenderSpec.settlement!.rank
+      : 0,
+    usedOrnithopterAirZone: null,
+    initialHarkonnen: defenderState.harkonnenLegion ?? EMPTY_LEGION_COMPOSITION,
+    initialAtreides: attackerState.atreidesLegion ?? EMPTY_LEGION_COMPOSITION,
+  };
+}
+
+/**
+ * Aplica o resultado de um combate da Calculadora E de volta ao GameSession & Mapa.
+ * Suporta ataques iniciados por HARKONNEN (A1/A2) e por ATREIDES (turno do jogador).
  */
 export function applyCombatOutcomeToSession(
   session: GameSession,
   outcome: CombatOutcomeInput,
 ): GameSession {
-  const { context, advanceHarkonnenIntoTarget } = outcome;
+  const { context, advanceWinnerIntoTarget } = outcome;
   const attackerSpec = ARRAKIS_AREA_BY_ID[context.attackerAreaId];
   const defenderSpec = ARRAKIS_AREA_BY_ID[context.defenderAreaId];
   const prevAttackerState = session.board.areas[context.attackerAreaId];
@@ -85,12 +124,53 @@ export function applyCombatOutcomeToSession(
   const survivingHarkonnen = normalizeSurvivingLegion(outcome.finalHarkonnen);
   const survivingAtreides = normalizeSurvivingLegion(outcome.finalAtreides);
 
+  // === CASO 1: ATREIDES ATACOU HARKONNEN ===
+  if (context.attackerFaction === 'ATREIDES') {
+    const canAtreidesAdvance =
+      advanceWinnerIntoTarget &&
+      survivingAtreides !== null &&
+      survivingHarkonnen === null;
+
+    const nextAttackerAtreides = canAtreidesAdvance ? null : survivingAtreides;
+    const nextDefenderAtreides = canAtreidesAdvance
+      ? survivingAtreides
+      : prevDefenderState.atreidesLegion;
+    const destroyedSettlement =
+      canAtreidesAdvance &&
+      defenderSpec.settlement !== undefined &&
+      !prevDefenderState.settlementDestroyed;
+
+    return {
+      ...session,
+      board: {
+        ...session.board,
+        areas: {
+          ...session.board.areas,
+          [context.attackerAreaId]: {
+            ...prevAttackerState,
+            atreidesLegion: nextAttackerAtreides,
+          },
+          [context.defenderAreaId]: {
+            ...prevDefenderState,
+            harkonnenLegion: survivingHarkonnen,
+            atreidesLegion: nextDefenderAtreides,
+            hasHarvester: canAtreidesAdvance ? false : prevDefenderState.hasHarvester,
+            settlementDestroyed: destroyedSettlement
+              ? true
+              : prevDefenderState.settlementDestroyed,
+          },
+        },
+      },
+    };
+  }
+
+  // === CASO 2: HARKONNEN ATACOU ATREIDES / SIETCH (A1 / A2) ===
   const nextAirZones = context.usedOrnithopterAirZone
     ? { ...session.board.airZones, [context.usedOrnithopterAirZone]: null }
     : session.board.airZones;
 
   const canAdvance =
-    advanceHarkonnenIntoTarget &&
+    advanceWinnerIntoTarget &&
     survivingHarkonnen !== null &&
     survivingAtreides === null;
 
@@ -103,10 +183,8 @@ export function applyCombatOutcomeToSession(
   let nextTacticalDiscard = session.tacticalDiscard;
 
   if (canAdvance) {
-    // Move legião Harkonnen para a área conquistada
     nextDefenderHarkonnen = survivingHarkonnen;
 
-    // Se deixou um Settlement Harkonnen ativo, coloca 2 Harkonnen Deployment Tokens lá
     const leftActiveSettlement =
       attackerSpec.settlement !== undefined &&
       !prevAttackerState.settlementDestroyed;
@@ -114,7 +192,6 @@ export function applyCombatOutcomeToSession(
       ? { ...EMPTY_LEGION_COMPOSITION, deploymentTokens: 2 }
       : null;
 
-    // Se conquistou um Sietch ativo: destrói Sietch, soma Rank em Supremacy e troca [TS] se necessário
     if (
       defenderSpec.sietchId !== undefined &&
       !session.destroyedSietches.includes(defenderSpec.sietchId)
