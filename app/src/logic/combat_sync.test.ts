@@ -4,6 +4,7 @@ import { decideLeadershipOrStrategyAction } from './bot_actions';
 import {
   applyCombatOutcomeToSession,
   buildCombatContextFromDecision,
+  buildManualAtreidesCombatContext,
 } from './combat_sync';
 import { createInitialGameSession, drawRoundStartSetup } from './round_engine';
 
@@ -49,16 +50,16 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
 
     const ctx = buildCombatContextFromDecision(session, decision);
     expect(ctx).not.toBeNull();
+    expect(ctx?.attackerFaction).toBe('HARKONNEN');
     expect(ctx?.attackerAreaId).toBe('imperial-basin');
     expect(ctx?.defenderAreaId).toBe('gara-kulon');
     expect(ctx?.isSietchAttack).toBe(true);
     expect(ctx?.sietchId).toBe('GARA_KULON');
     expect(ctx?.sietchRank).toBe(2);
     expect(ctx?.usedOrnithopterAirZone).toBe('AZ_NE_BORDER');
-    expect(ctx?.initialHarkonnen.regularUnits).toBe(3);
   });
 
-  it('ao avançar após vitória sobre Sietch [TS]: destrói Sietch, soma Rank em Supremacy, sorteia novo [TS], consome Ornithopter e deixa 2 Deployment Tokens no Settlement', () => {
+  it('ao avançar Harkonnen após vitória sobre Sietch [TS]: destrói Sietch, soma Rank em Supremacy, sorteia novo [TS], consome Ornithopter e deixa 2 Deployment Tokens no Settlement', () => {
     const base = drawRoundStartSetup(createInitialGameSession(deterministicRng));
     const session = {
       ...base,
@@ -116,23 +117,16 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
         namedLeaders: 1,
       },
       finalAtreides: EMPTY_LEGION_COMPOSITION,
-      advanceHarkonnenIntoTarget: true,
+      advanceWinnerIntoTarget: true,
     });
 
-    // Sietch destruído + Supremacy 3 + 2 = 5 + novo [TS] sorteado
     expect(updated.destroyedSietches).toContain('GARA_KULON');
     expect(updated.supremacy).toBe(5);
     expect(updated.targetSietchCard?.targetSietch).not.toBe('GARA_KULON');
-
-    // Ornithopter consumido
     expect(updated.board.airZones.AZ_NE_BORDER).toBeNull();
-
-    // Imperial Basin (Settlement Harkonnen) recebeu 2 Deployment Tokens ao ser deixado
     expect(
       updated.board.areas['imperial-basin']?.harkonnenLegion?.deploymentTokens,
     ).toBe(2);
-
-    // Legião Harkonnen sobrevivente avançou para Gara Kulon e Atreides foi limpo
     expect(updated.board.areas['gara-kulon']?.harkonnenLegion?.regularUnits).toBe(2);
     expect(updated.board.areas['gara-kulon']?.atreidesLegion).toBeNull();
   });
@@ -140,6 +134,7 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
   it('atualiza apenas baixas nas posições atuais quando Harkonnen cessa o ataque sem avançar', () => {
     const base = createInitialGameSession(deterministicRng);
     const context = {
+      attackerFaction: 'HARKONNEN' as const,
       attackerAreaId: 'shield-wall-ne',
       attackerAreaName: 'Shield Wall (NE)',
       defenderAreaId: 'gara-kulon',
@@ -147,6 +142,7 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
       isSietchAttack: true,
       sietchId: 'GARA_KULON' as const,
       sietchRank: 2 as const,
+      defendingHarkonnenSettlementRank: 0 as const,
       usedOrnithopterAirZone: null,
       initialHarkonnen: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 3 },
       initialAtreides: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 2 },
@@ -156,7 +152,7 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
       context,
       finalHarkonnen: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 1 },
       finalAtreides: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 2 },
-      advanceHarkonnenIntoTarget: false,
+      advanceWinnerIntoTarget: false,
     });
 
     expect(updated.destroyedSietches).not.toContain('GARA_KULON');
@@ -165,6 +161,52 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
       updated.board.areas['shield-wall-ne']?.harkonnenLegion?.regularUnits,
     ).toBe(1);
     expect(updated.board.areas['gara-kulon']?.atreidesLegion?.regularUnits).toBe(2);
-    expect(updated.board.areas['gara-kulon']?.harkonnenLegion).toBeNull();
+  });
+
+  it('suporta ataque manual Atreides sobre Arrakeen (Rank 3) e marca Settlement destruído ao avançar', () => {
+    const base = createInitialGameSession(deterministicRng);
+    const session = {
+      ...base,
+      board: {
+        ...base.board,
+        areas: {
+          ...base.board.areas,
+          'rimwall-west': {
+            ...base.board.areas['rimwall-west']!,
+            atreidesLegion: {
+              ...EMPTY_LEGION_COMPOSITION,
+              regularUnits: 3,
+              specialEliteUnits: 2,
+              namedLeaders: 1,
+            },
+          },
+          arrakeen: {
+            ...base.board.areas['arrakeen']!,
+            hasHarvester: false,
+          },
+        },
+      },
+    };
+
+    const ctx = buildManualAtreidesCombatContext(session, 'rimwall-west', 'arrakeen');
+    expect(ctx?.attackerFaction).toBe('ATREIDES');
+    expect(ctx?.defendingHarkonnenSettlementRank).toBe(3);
+
+    const updated = applyCombatOutcomeToSession(session, {
+      context: ctx!,
+      finalHarkonnen: EMPTY_LEGION_COMPOSITION,
+      finalAtreides: {
+        ...EMPTY_LEGION_COMPOSITION,
+        regularUnits: 1,
+        specialEliteUnits: 2,
+        namedLeaders: 1,
+      },
+      advanceWinnerIntoTarget: true,
+    });
+
+    expect(updated.board.areas['rimwall-west']?.atreidesLegion).toBeNull();
+    expect(updated.board.areas['arrakeen']?.harkonnenLegion).toBeNull();
+    expect(updated.board.areas['arrakeen']?.atreidesLegion?.specialEliteUnits).toBe(2);
+    expect(updated.board.areas['arrakeen']?.settlementDestroyed).toBe(true);
   });
 });

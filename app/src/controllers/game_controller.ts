@@ -5,6 +5,10 @@ import {
 import type { RngPort } from '../diplomat/rng_out';
 import type { StoragePort } from '../diplomat/storage_out';
 import {
+  createNoopWakeLock,
+  type WakeLockPort,
+} from '../diplomat/wake_lock_out';
+import {
   ARRAKIS_AIR_ZONES,
   ARRAKIS_AREAS,
   createInitialBoardState,
@@ -29,7 +33,13 @@ import { calculateCombatPower } from '../logic/combat_power';
 import {
   applyCombatOutcomeToSession,
   buildCombatContextFromDecision,
+  buildManualAtreidesCombatContext,
 } from '../logic/combat_sync';
+import {
+  getAtreidesReachOptions,
+  moveAtreidesLegion,
+  type AtreidesReachOptions,
+} from '../logic/player_map_actions';
 import {
   DEFAULT_SESSION_ID,
   advancePhase,
@@ -187,10 +197,26 @@ export interface GameController {
     session: GameSession,
     decision: BotAutonomousDecision,
   ): ActiveCombatContext | null;
+  buildManualAtreidesCombat(
+    session: GameSession,
+    attackerAreaId: string,
+    defenderAreaId: string,
+  ): ActiveCombatContext | null;
   applyCombatOutcome(
     session: GameSession,
     outcome: CombatOutcomeInput,
   ): Promise<GameSession>;
+  getAtreidesReach(
+    session: GameSession,
+    fromAreaId: string,
+  ): AtreidesReachOptions;
+  moveAtreides(
+    session: GameSession,
+    fromAreaId: string,
+    toAreaId: string,
+  ): Promise<GameSession>;
+  isWakeLockSupported(): boolean;
+  setWakeLockEnabled(enabled: boolean): Promise<boolean>;
 
   // Consultas puras expostas para a UI
   getDerivedStats(session: GameSession): DerivedRoundStats;
@@ -220,6 +246,7 @@ export interface GameController {
 export function createGameController(
   storage: StoragePort,
   rng: RngPort,
+  wakeLock: WakeLockPort = createNoopWakeLock(),
 ): GameController {
   const nextInt = (maxExclusive: number) => rng.nextInt(maxExclusive);
 
@@ -457,8 +484,32 @@ export function createGameController(
       return buildCombatContextFromDecision(session, decision);
     },
 
+    buildManualAtreidesCombat(session, attackerAreaId, defenderAreaId) {
+      return buildManualAtreidesCombatContext(
+        session,
+        attackerAreaId,
+        defenderAreaId,
+      );
+    },
+
     applyCombatOutcome(session, outcome) {
       return persist(applyCombatOutcomeToSession(session, outcome));
+    },
+
+    getAtreidesReach(session, fromAreaId) {
+      return getAtreidesReachOptions(session.board, fromAreaId);
+    },
+
+    moveAtreides(session, fromAreaId, toAreaId) {
+      return persist(moveAtreidesLegion(session, fromAreaId, toAreaId));
+    },
+
+    isWakeLockSupported() {
+      return wakeLock.isSupported();
+    },
+
+    setWakeLockEnabled(enabled) {
+      return wakeLock.setEnabled(enabled);
     },
 
     getDerivedStats(session) {

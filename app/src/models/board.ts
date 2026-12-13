@@ -100,7 +100,10 @@ export interface BotAutonomousDecision {
   readonly targetSectorHint?: SectorId;
 }
 
+export type CombatAttackerFaction = 'HARKONNEN' | 'ATREIDES';
+
 export interface ActiveCombatContext {
+  readonly attackerFaction: CombatAttackerFaction;
   readonly attackerAreaId: string;
   readonly attackerAreaName: string;
   readonly defenderAreaId: string;
@@ -108,6 +111,7 @@ export interface ActiveCombatContext {
   readonly isSietchAttack: boolean;
   readonly sietchId: SietchId | null;
   readonly sietchRank: 1 | 2 | 3;
+  readonly defendingHarkonnenSettlementRank: 0 | 1 | 2 | 3;
   readonly usedOrnithopterAirZone: AirZoneId | null;
   readonly initialHarkonnen: LegionComposition;
   readonly initialAtreides: LegionComposition;
@@ -117,7 +121,7 @@ export interface CombatOutcomeInput {
   readonly context: ActiveCombatContext;
   readonly finalHarkonnen: LegionComposition;
   readonly finalAtreides: LegionComposition;
-  readonly advanceHarkonnenIntoTarget: boolean;
+  readonly advanceWinnerIntoTarget: boolean;
 }
 
 export const STACKING_LIMIT = 6;

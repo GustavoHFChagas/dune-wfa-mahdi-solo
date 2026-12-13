@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Check,
   Cpu,
+  MoveRight,
   RotateCcw,
   Swords,
   Trash2,
@@ -39,6 +40,8 @@ interface MapTabProps {
   readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
   readonly onApplyBoardState: (nextBoard: BoardState) => void;
   readonly onResetBoard: () => void;
+  readonly onMoveAtreides: (fromAreaId: string, toAreaId: string) => void;
+  readonly onStartAtreidesCombat: (fromAreaId: string, targetAreaId: string) => void;
   readonly onStartCombatFromDecision: (decision: BotAutonomousDecision) => void;
 }
 
@@ -97,6 +100,8 @@ export function MapTab({
   onSetAirZone,
   onApplyBoardState,
   onResetBoard,
+  onMoveAtreides,
+  onStartAtreidesCombat,
   onStartCombatFromDecision,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
@@ -104,12 +109,16 @@ export function MapTab({
 
   const areas = controller.getMapAreas();
   const airZones = controller.getMapAirZones();
+  const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const selectedSpec = selectedAreaId
     ? areas.find((a) => a.id === selectedAreaId) ?? null
     : null;
   const selectedState = selectedAreaId
     ? session.board.areas[selectedAreaId] ?? null
     : null;
+  const atreidesReach = selectedAreaId
+    ? controller.getAtreidesReach(session, selectedAreaId)
+    : { adjacentMoveIds: [], sandridingMoveIds: [], attackableTargetIds: [] };
 
   function handleCycleAirZone(azId: AirZoneId) {
     const current = session.board.airZones[azId];
@@ -462,6 +471,81 @@ export function MapTab({
               )}
             </div>
           </div>
+
+          {/* Ações Rápidas Atreides (Turno do Jogador) */}
+          {(atreidesReach.adjacentMoveIds.length > 0 ||
+            atreidesReach.sandridingMoveIds.length > 0 ||
+            atreidesReach.attackableTargetIds.length > 0) && (
+            <div className="rounded-xl border border-emerald-800/60 bg-emerald-950/25 p-3 space-y-2.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-300">
+                Ações Rápidas Atreides a partir de {selectedSpec.name}
+              </p>
+
+              {(atreidesReach.adjacentMoveIds.length > 0 ||
+                atreidesReach.sandridingMoveIds.length > 0) && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-stone-300 flex items-center gap-1">
+                    <MoveRight className="h-3.5 w-3.5 text-emerald-400" />
+                    Mover legião Atreides para:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {atreidesReach.adjacentMoveIds.map((destId) => (
+                      <button
+                        key={destId}
+                        type="button"
+                        onClick={() => {
+                          onPreviewDecisionChange(null);
+                          onMoveAtreides(selectedSpec.id, destId);
+                          setSelectedAreaId(destId);
+                        }}
+                        className="rounded-lg border border-emerald-700/60 bg-stone-950 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/50"
+                      >
+                        {areaById[destId]?.name ?? destId}
+                      </button>
+                    ))}
+                    {atreidesReach.sandridingMoveIds.map((destId) => (
+                      <button
+                        key={destId}
+                        type="button"
+                        onClick={() => {
+                          onPreviewDecisionChange(null);
+                          onMoveAtreides(selectedSpec.id, destId);
+                          setSelectedAreaId(destId);
+                        }}
+                        className="rounded-lg border border-sky-600/70 bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/60"
+                        title="Alcançável via Sandriding (Wormsigns/Sandworms)"
+                      >
+                        ⚡ {areaById[destId]?.name ?? destId} (Sandriding)
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {atreidesReach.attackableTargetIds.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-stone-300 flex items-center gap-1">
+                    <Swords className="h-3.5 w-3.5 text-red-400" />
+                    Atacar Harkonnen (abre Calculadora E vinculada):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {atreidesReach.attackableTargetIds.map((targetId) => (
+                      <button
+                        key={targetId}
+                        type="button"
+                        onClick={() =>
+                          onStartAtreidesCombat(selectedSpec.id, targetId)
+                        }
+                        className="rounded-lg border border-red-700/70 bg-red-950/60 px-2.5 py-1.5 text-xs font-semibold text-red-100 hover:bg-red-900/70"
+                      >
+                        Atacar {areaById[targetId]?.name ?? targetId}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Editor Legião Harkonnen */}
