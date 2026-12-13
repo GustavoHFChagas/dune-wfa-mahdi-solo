@@ -1,12 +1,19 @@
-import { useState } from 'react';
-import { Shield, Swords } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Check, MapPin, Shield, Swords, X } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
+import type {
+  ActiveCombatContext,
+  CombatOutcomeInput,
+} from '../../../models/board';
 import type { GameSession, LegionComposition } from '../../../models/game';
 import { SpiceIcon } from './DuneIcons';
 
 interface CombatSpiceTabProps {
   readonly controller: GameController;
   readonly session: GameSession;
+  readonly activeCombat: ActiveCombatContext | null;
+  readonly onClearActiveCombat: () => void;
+  readonly onApplyCombatOutcomeToMap: (outcome: CombatOutcomeInput) => void;
   readonly onSpendReinforcements: (count: number) => void;
   readonly onApplySpiceHarvest: (collectedSpice: number) => void;
 }
@@ -65,13 +72,28 @@ function CounterRow({ label, value, onChange }: CounterRowProps) {
 export function CombatSpiceTab({
   controller,
   session,
+  activeCombat,
+  onClearActiveCombat,
+  onApplyCombatOutcomeToMap,
   onSpendReinforcements,
   onApplySpiceHarvest,
 }: CombatSpiceTabProps) {
-  const [harkonnen, setHarkonnen] = useState<LegionComposition>(DEFAULT_HARKONNEN);
-  const [atreides, setAtreides] = useState<LegionComposition>(DEFAULT_ATREIDES);
+  const [harkonnen, setHarkonnen] = useState<LegionComposition>(
+    activeCombat ? activeCombat.initialHarkonnen : DEFAULT_HARKONNEN,
+  );
+  const [atreides, setAtreides] = useState<LegionComposition>(
+    activeCombat ? activeCombat.initialAtreides : DEFAULT_ATREIDES,
+  );
   const [settlementRank, setSettlementRank] = useState<number>(0);
   const [incomingHits, setIncomingHits] = useState<number>(2);
+
+  useEffect(() => {
+    if (!activeCombat) return;
+    setHarkonnen(activeCombat.initialHarkonnen);
+    setAtreides(activeCombat.initialAtreides);
+    // Quando Harkonnen é o atacante (A1/A2), o Settlement Rank não soma aos dados Harkonnen
+    setSettlementRank(0);
+  }, [activeCombat]);
 
   // Fase 4: Especiaria
   const [desertHarvesters, setDesertHarvesters] = useState<number>(2);
@@ -85,6 +107,12 @@ export function CombatSpiceTab({
     harkonnen.eliteUnits +
     harkonnen.specialEliteUnits +
     harkonnen.deploymentTokens;
+  const atrUnitsCount =
+    atreides.regularUnits +
+    atreides.eliteUnits +
+    atreides.specialEliteUnits +
+    atreides.deploymentTokens;
+  const canHarkonnenAdvance = harkUnitsCount > 0 && atrUnitsCount === 0;
 
   const landsraadBanActive = session.activeBans.includes('LANDSRAAD');
   const reinforcementPlan = controller.calculateReinforcements(
@@ -127,6 +155,43 @@ export function CombatSpiceTab({
             Calculadora de Combat Power & Combate (Critério E)
           </h2>
         </div>
+
+        {/* Banner de Combate Vinculado ao Mapa */}
+        {activeCombat && (
+          <div className="rounded-xl border border-amber-500/60 bg-gradient-to-r from-red-950/60 via-stone-950 to-emerald-950/50 p-3.5 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Combate Vinculado ao Mapa
+                </span>
+                <p className="text-sm font-bold text-amber-50 flex flex-wrap items-center gap-1.5">
+                  <span className="text-red-300">{activeCombat.attackerAreaName}</span>
+                  <ArrowRight className="h-4 w-4 text-amber-400" />
+                  <span className="text-emerald-300">{activeCombat.defenderAreaName}</span>
+                  {activeCombat.isSietchAttack && (
+                    <span className="rounded bg-emerald-900/80 border border-emerald-600/60 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-100">
+                      Sietch Rank {activeCombat.sietchRank} (+{activeCombat.sietchRank} dados Atreides)
+                    </span>
+                  )}
+                </p>
+                {activeCombat.usedOrnithopterAirZone && (
+                  <p className="text-[11px] text-sky-300">
+                    Ataque via Ornithopter ({activeCombat.usedOrnithopterAirZone}) — será removido ao sincronizar o resultado.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClearActiveCombat}
+                className="rounded-lg p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                title="Desvincular do Mapa"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Legião Harkonnen */}
@@ -329,6 +394,56 @@ export function CombatSpiceTab({
           </p>
           <p>{continueVerdict.reason}</p>
         </div>
+
+        {/* Devolver resultado do combate direto para o Mapa */}
+        {activeCombat && (
+          <div className="rounded-xl border border-amber-700/60 bg-stone-950/90 p-3.5 space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-300">
+              Devolver Resultado para o Mapa
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onApplyCombatOutcomeToMap({
+                    context: activeCombat,
+                    finalHarkonnen: harkonnen,
+                    finalAtreides: atreides,
+                    advanceHarkonnenIntoTarget: false,
+                  })
+                }
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3.5 py-2 text-xs font-semibold text-stone-100 hover:bg-stone-700"
+              >
+                <Check className="h-4 w-4 text-amber-400" />
+                Atualizar baixas nas posições atuais
+              </button>
+
+              <button
+                type="button"
+                disabled={!canHarkonnenAdvance}
+                onClick={() =>
+                  onApplyCombatOutcomeToMap({
+                    context: activeCombat,
+                    finalHarkonnen: harkonnen,
+                    finalAtreides: atreides,
+                    advanceHarkonnenIntoTarget: true,
+                  })
+                }
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-40"
+              >
+                <Swords className="h-4 w-4" />
+                Vitória Harkonnen: Avançar para {activeCombat.defenderAreaName}
+              </button>
+            </div>
+            <p className="text-[11px] text-stone-400">
+              {canHarkonnenAdvance
+                ? activeCombat.isSietchAttack
+                  ? `Ao avançar: destrói o Sietch (+${activeCombat.sietchRank} Supremacy, sorteia novo [TS] se necessário), move a legião sobrevivente e coloca 2 Deployment Tokens se saiu de um Settlement.`
+                  : 'Ao avançar: move a legião Harkonnen sobrevivente para a área alvo (e coloca 2 Deployment Tokens se saiu de um Settlement).'
+                : 'Para habilitar "Vitória Harkonnen: Avançar", zere as unidades Atreides (eliminadas ou recuadas) e mantenha ao menos 1 unidade Harkonnen.'}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Otimizador de Especiaria (Fase 4) */}

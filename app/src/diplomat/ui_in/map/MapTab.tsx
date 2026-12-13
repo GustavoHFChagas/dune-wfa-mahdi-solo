@@ -39,7 +39,7 @@ interface MapTabProps {
   readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
   readonly onApplyBoardState: (nextBoard: BoardState) => void;
   readonly onResetBoard: () => void;
-  readonly onOpenCombatTab: () => void;
+  readonly onStartCombatFromDecision: (decision: BotAutonomousDecision) => void;
 }
 
 function MiniStepper({
@@ -97,7 +97,7 @@ export function MapTab({
   onSetAirZone,
   onApplyBoardState,
   onResetBoard,
-  onOpenCombatTab,
+  onStartCombatFromDecision,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
   const [zoomPercent, setZoomPercent] = useState<number>(100);
@@ -298,11 +298,11 @@ export function MapTab({
                   previewDecision.kind === 'ATTACK_LEGION') && (
                   <button
                     type="button"
-                    onClick={onOpenCombatTab}
+                    onClick={() => onStartCombatFromDecision(previewDecision)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-700/70 bg-red-950/70 px-3.5 py-2 text-xs font-semibold text-red-100 hover:bg-red-900/70"
                   >
                     <Swords className="h-4 w-4" />
-                    Abrir Calculadora de Combate (E)
+                    Resolver Combate na Calculadora (E)
                   </button>
                 )}
               </div>

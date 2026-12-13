@@ -14,7 +14,11 @@ import {
   SIETCH_LABELS,
 } from '../../adapters/labels_adapter';
 import type { GameController } from '../../controllers/game_controller';
-import type { BotAutonomousDecision } from '../../models/board';
+import type {
+  ActiveCombatContext,
+  BotAutonomousDecision,
+  CombatOutcomeInput,
+} from '../../models/board';
 import type { ActionDieFace, GameSession, WizardFlowId } from '../../models/game';
 import { BotTurnTab } from './components/BotTurnTab';
 import { CombatSpiceTab } from './components/CombatSpiceTab';
@@ -42,6 +46,9 @@ export function App({ controller }: AppProps) {
   const [helperOpen, setHelperOpen] = useState<boolean>(false);
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
+  const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
+    null,
+  );
 
   useEffect(() => {
     void controller.loadOrCreateSession().then(setSession);
@@ -86,6 +93,21 @@ export function App({ controller }: AppProps) {
   function openMapForDie(face: ActionDieFace) {
     if (!session) return;
     setMapPreviewDecision(controller.planAutonomousActionForDie(session, face));
+    setActiveTab('MAP');
+  }
+
+  function handleStartCombatFromDecision(decision: BotAutonomousDecision) {
+    if (!session) return;
+    const context = controller.buildCombatContext(session, decision);
+    setActiveCombat(context);
+    setMapPreviewDecision(null);
+    setActiveTab('COMBAT');
+  }
+
+  function handleApplyCombatOutcomeToMap(outcome: CombatOutcomeInput) {
+    if (!session) return;
+    applySessionUpdate(controller.applyCombatOutcome(session, outcome));
+    setActiveCombat(null);
     setActiveTab('MAP');
   }
 
@@ -198,6 +220,7 @@ export function App({ controller }: AppProps) {
                     setConfirmHeaderReset(false);
                     setUndoStack([]);
                     setMapPreviewDecision(null);
+                    setActiveCombat(null);
                     setActiveTab('ROUND');
                     void controller.resetSession().then(setSession);
                   }}
@@ -315,7 +338,7 @@ export function App({ controller }: AppProps) {
             onResetBoard={() =>
               applySessionUpdate(controller.resetBoardToSetup(session))
             }
-            onOpenCombatTab={() => setActiveTab('COMBAT')}
+            onStartCombatFromDecision={handleStartCombatFromDecision}
           />
         )}
 
@@ -382,6 +405,9 @@ export function App({ controller }: AppProps) {
           <CombatSpiceTab
             controller={controller}
             session={session}
+            activeCombat={activeCombat}
+            onClearActiveCombat={() => setActiveCombat(null)}
+            onApplyCombatOutcomeToMap={handleApplyCombatOutcomeToMap}
             onSpendReinforcements={(count) =>
               applySessionUpdate(
                 controller.adjustReinforcementsDeck(session, -count),

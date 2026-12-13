@@ -27,6 +27,10 @@ import {
 } from '../logic/combat_criteria';
 import { calculateCombatPower } from '../logic/combat_power';
 import {
+  applyCombatOutcomeToSession,
+  buildCombatContextFromDecision,
+} from '../logic/combat_sync';
+import {
   DEFAULT_SESSION_ID,
   advancePhase,
   applyBeneGesseritGain,
@@ -56,12 +60,14 @@ import {
   type SpecialRuleCard,
 } from '../logic/wizard_engine';
 import type {
+  ActiveCombatContext,
   AirVehicleType,
   AirZoneId,
   AirZoneSpec,
   AreaBoardState,
   BoardState,
   BotAutonomousDecision,
+  CombatOutcomeInput,
   MapAreaSpec,
 } from '../models/board';
 import type {
@@ -177,6 +183,14 @@ export interface GameController {
     session: GameSession,
     face: ActionDieFace,
   ): BotAutonomousDecision;
+  buildCombatContext(
+    session: GameSession,
+    decision: BotAutonomousDecision,
+  ): ActiveCombatContext | null;
+  applyCombatOutcome(
+    session: GameSession,
+    outcome: CombatOutcomeInput,
+  ): Promise<GameSession>;
 
   // Consultas puras expostas para a UI
   getDerivedStats(session: GameSession): DerivedRoundStats;
@@ -437,6 +451,14 @@ export function createGameController(
             proposedBoardState: session.board,
           };
       }
+    },
+
+    buildCombatContext(session, decision) {
+      return buildCombatContextFromDecision(session, decision);
+    },
+
+    applyCombatOutcome(session, outcome) {
+      return persist(applyCombatOutcomeToSession(session, outcome));
     },
 
     getDerivedStats(session) {
