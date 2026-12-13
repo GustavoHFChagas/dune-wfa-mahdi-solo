@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   ci:
-    name: CI (Lint, Typecheck, Tests & Build)
+    name: CI (Lint, Typecheck, Unit, E2E & Build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -46,7 +46,17 @@ jobs:
       - name: Unit Tests (Vitest)
         run: npm test
 
-      - name: Build PWA
+      - name: Build PWA for local E2E preview
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E Tests (Desktop Linux + Mobile Android)
+        run: npm run test:e2e
+
+      - name: Build PWA for GitHub Pages
+        if: github.event_name != 'pull_request'
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: npm run build
