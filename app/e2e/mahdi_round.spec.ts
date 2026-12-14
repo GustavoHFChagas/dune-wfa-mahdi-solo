@@ -442,4 +442,123 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V2 Scanner de Dado: calibra faces Few-Shot, reconhece dado rotacionado 90° via NCC e registra no Turno Bot', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByText('Dune: War for Arrakis')).toBeVisible();
+
+    // Gera 3 PNGs sintéticos 128x128: Leadership, Mentat e Leadership rotacionado 90°
+    const { leadershipB64, mentatB64, leadershipRot90B64 } =
+      await page.evaluate(() => {
+        function renderSymbol(
+          draw: (ctx: CanvasRenderingContext2D) => void,
+          rotate90 = false,
+          bg = '#240b0b',
+        ): string {
+          const canvas = document.createElement('canvas');
+          canvas.width = 128;
+          canvas.height = 128;
+          const ctx = canvas.getContext('2d')!;
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 128, 128);
+          ctx.save();
+          if (rotate90) {
+            ctx.translate(64, 64);
+            ctx.rotate(Math.PI / 2);
+            ctx.translate(-64, -64);
+          }
+          draw(ctx);
+          ctx.restore();
+          return canvas.toDataURL('image/png').split(',')[1]!;
+        }
+
+        const drawLeadership = (ctx: CanvasRenderingContext2D) => {
+          ctx.fillStyle = '#f8e7c4';
+          // Espada / seta assimétrica
+          ctx.fillRect(58, 22, 12, 82);
+          ctx.fillRect(36, 76, 56, 12);
+          ctx.fillRect(68, 26, 16, 16);
+        };
+
+        const drawMentat = (ctx: CanvasRenderingContext2D) => {
+          ctx.strokeStyle = '#f8e7c4';
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.arc(64, 64, 34, 0, Math.PI * 2);
+          ctx.stroke();
+        };
+
+        return {
+          leadershipB64: renderSymbol(drawLeadership, false, '#240b0b'),
+          mentatB64: renderSymbol(drawMentat, false, '#240b0b'),
+          leadershipRot90B64: renderSymbol(drawLeadership, true, '#3a1414'),
+        };
+      });
+
+    await switchTab(page, /Turno/i, /Bot/i);
+    await page.getByRole('button', { name: /Escanear Dado/i }).click();
+    await expect(
+      page.getByText(/V2 · Scanner de Action Die Harkonnen/i),
+    ).toBeVisible();
+
+    // Calibração Few-Shot de 2 faces (Leadership e Mentat)
+    await page.getByLabel('Calibrar face Leadership').setInputFiles({
+      name: 'die-leadership.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(leadershipB64, 'base64'),
+    });
+    await expect(page.getByText(/1\/5 faces salvas offline/i)).toBeVisible();
+
+    await page.getByLabel('Calibrar face Mentat').setInputFiles({
+      name: 'die-mentat.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(mentatB64, 'base64'),
+    });
+    await expect(page.getByText(/2\/5 faces salvas offline/i)).toBeVisible();
+
+    // Escaneia a foto de Leadership rotacionada 90° com iluminação alterada
+    await page.getByLabel('Enviar foto do dado rolado').setInputFiles({
+      name: 'rolled-leadership-rot90.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(leadershipRot90B64, 'base64'),
+    });
+
+    await expect(
+      page.getByText(/Top-2 Faces Detectadas \(NCC Rotacionado\)/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Registrar Leadership no Turno Bot/i }),
+    ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Registrar Leadership no Turno Bot/i })
+      .click();
+    await expect(
+      page.getByText(/Dado Leadership registrado!/i),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await expect(
+      page.getByText(/V2 · Scanner de Action Die Harkonnen/i),
+    ).toBeHidden();
+
+    // Confirma que o dado Leadership aparece registrado como último dado gasto no Turno Bot
+    await expect(page.getByText(/Último dado gasto pelo Bot/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

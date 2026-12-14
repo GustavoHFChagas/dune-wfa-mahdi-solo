@@ -5,6 +5,7 @@ import {
 import {
   tryParseBoardVisionSamples,
   tryParseCardOcrScan,
+  tryParseDieScan,
 } from '../adapters/vision_adapter';
 import type { RngPort } from '../diplomat/rng_out';
 import {
@@ -113,6 +114,7 @@ import {
   getTsmfActiveRow,
 } from '../logic/tsmf_and_dice';
 import { matchScannedCardText } from '../logic/vision_card_matcher';
+import { matchDieFacePatch } from '../logic/vision_die_matcher';
 import {
   analyzeBoardVisionSamples,
   applyApprovedVisionProposals,
@@ -171,6 +173,7 @@ import type {
 import type {
   BoardVisionAnalysis,
   CardVisionAnalysis,
+  DieVisionAnalysis,
   HomographyMatrix,
   PlasticFactionClass,
   Point2D,
@@ -423,6 +426,7 @@ export interface GameController {
     approvedProposalIds: readonly string[],
   ): Promise<GameSession>;
   matchVisionCardText(rawWire: unknown): CardVisionAnalysis | null;
+  matchVisionDiePatch(rawWire: unknown): DieVisionAnalysis | null;
   calculateSpecialCombatConversion(
     specialRolls: number,
     namedLeaderStrips: readonly CombatStrip[],
@@ -939,6 +943,15 @@ export function createGameController(
       return matchScannedCardText(
         parsed.rawText,
         parsed.filter,
+        parsed.maxResults,
+      );
+    },
+    matchVisionDiePatch(rawWire) {
+      const parsed = tryParseDieScan(rawWire);
+      if (!parsed) return null;
+      return matchDieFacePatch(
+        parsed.samplePatch,
+        parsed.templates,
         parsed.maxResults,
       );
     },

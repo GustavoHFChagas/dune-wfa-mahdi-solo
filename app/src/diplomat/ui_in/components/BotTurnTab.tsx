@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Camera,
   Cpu,
   Dices,
   HeartPulse,
@@ -53,6 +54,7 @@ interface BotTurnTabProps {
   readonly onApplyCardEffect: (cardId: string) => void;
   readonly onOpenMapForDie: (face: ActionDieFace) => void;
   readonly onOpenCardScanner?: (() => void) | undefined;
+  readonly onOpenDieScanner?: (() => void) | undefined;
 }
 
 export function BotTurnTab({
@@ -76,6 +78,7 @@ export function BotTurnTab({
   onApplyCardEffect,
   onOpenMapForDie,
   onOpenCardScanner,
+  onOpenDieScanner,
 }: BotTurnTabProps) {
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
   const [selectedLeader, setSelectedLeader] =
@@ -107,14 +110,26 @@ export function BotTurnTab({
               Action Dice Harkonnen ({stats.remainingDice} restantes de {stats.availableDice})
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onBeneGesseritGain}
-            className="inline-flex items-center gap-1 rounded-lg border border-purple-700/60 bg-purple-950/60 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            +1 BG Token
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onOpenDieScanner && (
+              <button
+                type="button"
+                onClick={onOpenDieScanner}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-700/70 bg-amber-950/60 px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Escanear Dado
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBeneGesseritGain}
+              className="inline-flex items-center gap-1 rounded-lg border border-purple-700/60 bg-purple-950/60 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-900/60"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              +1 BG Token
+            </button>
+          </div>
         </div>
 
         <button

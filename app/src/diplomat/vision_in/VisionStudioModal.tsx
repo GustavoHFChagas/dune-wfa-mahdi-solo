@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  Dices,
   Map as MapIcon,
   RefreshCw,
   RotateCcw,
@@ -31,9 +32,10 @@ import {
   type CameraFacingMode,
 } from './camera_capture';
 import { CardScannerPanel } from './CardScannerPanel';
+import { DieScannerPanel } from './DieScannerPanel';
 import { loadSavedBoardQuad, saveBoardQuad } from './vision_prefs';
 
-export type VisionStudioMode = 'BOARD' | 'CARD';
+export type VisionStudioMode = 'BOARD' | 'CARD' | 'DIE';
 
 export interface VisionStudioModalProps {
   readonly open: boolean;
@@ -246,12 +248,16 @@ export function VisionStudioModal({
               <h2 className="text-sm font-bold dune-title text-amber-100">
                 {studioMode === 'BOARD'
                   ? 'V2 · Scanner de Tabuleiro (101 Áreas Offline)'
-                  : 'V2 · Scanner de Cartas Físicas (OCR + Fuzzy Match)'}
+                  : studioMode === 'CARD'
+                    ? 'V2 · Scanner de Cartas Físicas (OCR + Fuzzy Match)'
+                    : 'V2 · Scanner de Action Die Harkonnen (Few-Shot NCC)'}
               </h2>
               <p className="text-[11px] text-stone-400">
                 {studioMode === 'BOARD'
                   ? 'Homografia 3×3 + detecção HSV das peças vermelhas (Harkonnen) e verdes (Atreides).'
-                  : 'Lê o título das 36 Bot Planning Cards e 16 Prescience Cards com aplicação em 1 toque.'}
+                  : studioMode === 'CARD'
+                    ? 'Lê o título das 36 Bot Planning Cards e 16 Prescience Cards com aplicação em 1 toque.'
+                    : 'Calibração Few-Shot 16×16 na mesa com correlação NCC invariante a rotação (0°/90°/180°/270°).'}
               </p>
             </div>
           </div>
@@ -266,20 +272,20 @@ export function VisionStudioModal({
         </div>
 
         {/* Seletor de Modo do Vision Studio */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-stone-800 bg-stone-950/90 px-4 py-2 text-xs font-bold">
+        <div className="grid grid-cols-3 gap-1.5 border-b border-stone-800 bg-stone-950/90 px-4 py-2 text-[11px] sm:text-xs font-bold">
           <button
             type="button"
             onClick={() => {
               setStudioMode('BOARD');
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 transition ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 px-2 transition ${
               studioMode === 'BOARD'
                 ? 'bg-amber-600 text-stone-950'
                 : 'border border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
             }`}
           >
-            <MapIcon className="h-3.5 w-3.5" />
-            Tabuleiro (101 Áreas)
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Tabuleiro</span>
           </button>
           <button
             type="button"
@@ -287,14 +293,29 @@ export function VisionStudioModal({
               handleStopCamera();
               setStudioMode('CARD');
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 transition ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 px-2 transition ${
               studioMode === 'CARD'
                 ? 'bg-amber-600 text-stone-950'
                 : 'border border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
             }`}
           >
-            <ScanText className="h-3.5 w-3.5" />
-            Carta Física (OCR)
+            <ScanText className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Carta (OCR)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              handleStopCamera();
+              setStudioMode('DIE');
+            }}
+            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 px-2 transition ${
+              studioMode === 'DIE'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <Dices className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Dado (NCC)</span>
           </button>
         </div>
 
@@ -332,6 +353,15 @@ export function VisionStudioModal({
         <div className="overflow-y-auto p-4 space-y-4">
           {studioMode === 'CARD' && (
             <CardScannerPanel
+              controller={controller}
+              session={session}
+              onSessionUpdated={onSessionUpdated}
+              onClose={onClose}
+            />
+          )}
+
+          {studioMode === 'DIE' && (
+            <DieScannerPanel
               controller={controller}
               session={session}
               onSessionUpdated={onSessionUpdated}

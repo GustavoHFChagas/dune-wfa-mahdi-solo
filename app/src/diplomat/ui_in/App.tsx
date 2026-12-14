@@ -52,7 +52,7 @@ interface AppProps {
   readonly controller: GameController;
   readonly renderVisionModal?: (props: {
     readonly open: boolean;
-    readonly initialMode: 'BOARD' | 'CARD';
+    readonly initialMode: 'BOARD' | 'CARD' | 'DIE';
     readonly session: GameSession;
     readonly onClose: () => void;
     readonly onSessionUpdated: (next: GameSession) => void;
@@ -73,7 +73,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
   const [helperOpen, setHelperOpen] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
   const [visionOpen, setVisionOpen] = useState<boolean>(false);
-  const [visionMode, setVisionMode] = useState<'BOARD' | 'CARD'>('BOARD');
+  const [visionMode, setVisionMode] = useState<'BOARD' | 'CARD' | 'DIE'>('BOARD');
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
@@ -602,6 +602,14 @@ export function App({ controller, renderVisionModal }: AppProps) {
               renderVisionModal
                 ? () => {
                     setVisionMode('CARD');
+                    setVisionOpen(true);
+                  }
+                : undefined
+            }
+            onOpenDieScanner={
+              renderVisionModal
+                ? () => {
+                    setVisionMode('DIE');
                     setVisionOpen(true);
                   }
                 : undefined
