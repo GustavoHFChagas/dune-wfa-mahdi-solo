@@ -164,7 +164,7 @@ export function App({ controller }: AppProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Controle rápido de Supremacy */}
             <div className="flex items-center gap-1 rounded-xl border border-amber-800/50 bg-stone-900 px-2 py-1">
               <span className="text-[11px] font-semibold text-stone-400 mr-1">

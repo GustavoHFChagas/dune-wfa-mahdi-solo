@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function switchTab(
+  page: Page,
+  desktopLabel: RegExp,
+  mobileLabel: RegExp,
+) {
+  const visibleDesktop = page.locator('header nav button', {
+    hasText: desktopLabel,
+  });
+  if (await visibleDesktop.isVisible()) {
+    await visibleDesktop.click();
+    return;
+  }
+  await page
+    .locator('nav.fixed button', { hasText: mobileLabel })
+    .click();
+}
+
+test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
+  test('executa um round completo (Fase 0 -> 1a -> Turno Bot -> Mapa -> Fase 4 -> Fase 5) sem erros de console nem overflow', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Garante ausência de overflow horizontal no viewport (desktop 1280x800 e Android 390x844)
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Fase 0: Sortear [HS] + [TS] e adicionar +2 Reforços
+    await page
+      .getByRole('button', { name: /Sortear \[HS\] \+ \[TS\]/i })
+      .click();
+    await expect(page.getByText(/Cartas Táticas \(6\/8 no deck\)|Cartas Táticas \(5\/8 no deck\)|Cartas Táticas \(4\/8 no deck\)/i)).toBeVisible();
+
+    // Avançar para Fase 1a e saltar direto para o Mapa & Bot com preview de Harvesters pré-calculado
+    await page.getByRole('button', { name: /Próxima Fase/i }).click();
+    await page
+      .getByRole('button', { name: /Calcular 1a Harvesters no Mapa & Bot/i })
+      .click();
+
+    await expect(page.getByText(/1a · Posicionar \d+ Harvester/i)).toBeVisible();
+    await page
+      .getByRole('button', { name: /Aplicar jogada do Bot no Mapa/i })
+      .click();
+
+    // Fase 2: Ir para Turno Bot, rolar 1 Action Die Harkonnen e pré-visualizar no Mapa
+    await switchTab(page, /Turno/i, /Bot/i);
+    await page
+      .getByRole('button', { name: /Rolar 1 Action Die Harkonnen/i })
+      .click();
+    await expect(page.getByText(/Último dado gasto pelo Bot/i)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Calcular .* no Mapa & Bot/i })
+      .click();
+    await expect(page.getByRole('img', { name: /Mapa interativo de Arrakis/i })).toBeVisible();
+
+    // Fase 4: Aplicar Spice Harvesting na aba Combate & Spice
+    await switchTab(page, /Combate/i, /Combate/i);
+    await page
+      .getByRole('button', { name: /Aplicar Fase 4 ao TSMF/i })
+      .click();
+    await expect(
+      page.getByText(/TSMF, Imperium Bans, Spice Reserve e Supremacy atualizados/i),
+    ).toBeVisible();
+
+    // Fase 5: Encerrar Round 1 -> Round 2 e Supremacy >= 1
+    await switchTab(page, /Round/i, /Round/i);
+    await page.getByRole('button', { name: /5\. Fim/i }).click();
+    await page
+      .getByRole('button', { name: /Encerrar Round \(\+1 Supremacy\)/i })
+      .click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Round 2', exact: true }),
+    ).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('persiste estado no IndexedDB após reload, abre Guia de Mesa e reseta com Novo Jogo', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Aumentar Supremacy para 3 e recarregar a página
+    const incSupremacy = page.getByRole('button', { name: /Aumentar Supremacy/i });
+    await incSupremacy.click();
+    await incSupremacy.click();
+    await incSupremacy.click();
+    await expect(page.getByText('3/10')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText('3/10')).toBeVisible();
+
+    // Abrir e fechar o Guia de Mesa (?)
+    await page.getByTitle(/Abrir Guia de Mesa/i).click();
+    await expect(
+      page.getByRole('dialog', { name: /Guia de Mesa/i }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Entendido, voltar ao jogo/i }).click();
+    await expect(
+      page.getByRole('dialog', { name: /Guia de Mesa/i }),
+    ).toBeHidden();
+
+    // Resetar partida via botão Novo Jogo no cabeçalho
+    await page.getByTitle(/Começar novo jogo/i).click();
+    await page.getByRole('button', { name: /^Sim$/ }).click();
+    await expect(page.getByText('0/10')).toBeVisible();
+  });
+
+  test('serve manifest PWA válido no build de produção', async ({ request }) => {
+    const res = await request.get('/manifest.webmanifest');
+    expect(res.ok()).toBe(true);
+    const manifest = (await res.json()) as {
+      short_name: string;
+      display: string;
+      icons: unknown[];
+    };
+    expect(manifest.short_name).toBe('Mahdi Solo');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons.length).toBeGreaterThan(0);
+  });
+});
