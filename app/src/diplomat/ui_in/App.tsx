@@ -3,12 +3,15 @@ import {
   BookOpen,
   Compass,
   Dices,
+  Eye,
   HelpCircle,
   Map as MapIcon,
   RotateCcw,
   Sun,
   Swords,
   Undo2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   ACTION_DIE_LABELS,
@@ -167,6 +170,15 @@ export function App({ controller }: AppProps) {
                   [TS] {SIETCH_LABELS[session.targetSietchCard.targetSietch]}
                 </span>
               )}
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-800/60 bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-200 dune-tech"
+                title="Prescience (Kwisatz Haderach · Sand Dwellers · Jihad)"
+              >
+                <Eye className="h-3 w-3 text-emerald-400" />
+                {session.atreides.prescience.kwisatzHaderach}·
+                {session.atreides.prescience.sandDwellers}·
+                {session.atreides.prescience.jihad}
+              </span>
             </div>
           </div>
 
@@ -226,6 +238,32 @@ export function App({ controller }: AppProps) {
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() =>
+                applySessionUpdate(
+                  controller.setSoundEnabled(session, !session.config.soundEnabled),
+                )
+              }
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${
+                session.config.soundEnabled
+                  ? 'border-amber-800/70 bg-stone-900 text-amber-300 hover:bg-stone-800'
+                  : 'border-stone-700 bg-stone-900 text-stone-500 hover:bg-stone-800'
+              }`}
+              title={
+                session.config.soundEnabled
+                  ? 'Sons sutis ativados — clique para silenciar'
+                  : 'Sons silenciados — clique para ativar'
+              }
+              aria-label="Alternar sons"
+            >
+              {session.config.soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+            </button>
 
             <button
               type="button"
@@ -328,6 +366,13 @@ export function App({ controller }: AppProps) {
         </div>
       )}
 
+      {/* Banner de Vitória Atreides pelo Secret Objective */}
+      {controller.hasAtreidesVictory(session) && (
+        <div className="bg-emerald-950 border-b border-emerald-600 px-4 py-2 text-center text-xs font-bold text-emerald-100">
+          VITÓRIA ATREIDES! Todos os 3 marcadores de Prescience atingiram o seu Secret Objective!
+        </div>
+      )}
+
       {/* Conteúdo Principal */}
       <main className="mx-auto w-full max-w-4xl flex-1 p-4">
         {activeTab === 'ROUND' && (
@@ -363,6 +408,35 @@ export function App({ controller }: AppProps) {
             onOpenBotTurn={() => setActiveTab('BOT')}
             onOpenMapAction={openMapWithMode}
             onOpenSpiceOptimizer={() => setActiveTab('COMBAT')}
+            onAdjustPrescience={(key, delta) =>
+              applySessionUpdate(controller.adjustPrescience(session, key, delta))
+            }
+            onSetSecretGoal={(key, goal) =>
+              applySessionUpdate(
+                controller.setSecretObjectiveGoal(session, key, goal),
+              )
+            }
+            onAddRevealedPrescience={(cardId) =>
+              applySessionUpdate(
+                controller.addRevealedPrescience(session, cardId),
+              )
+            }
+            onRemoveRevealedPrescience={(cardId) =>
+              applySessionUpdate(
+                controller.removeRevealedPrescience(session, cardId),
+              )
+            }
+            onClaimPrescience={(cardId) =>
+              applySessionUpdate(controller.claimPrescience(session, cardId))
+            }
+            onSlotAtreidesBg={() =>
+              applySessionUpdate(controller.slotAtreidesBg(session))
+            }
+            onAdjustAtreidesDice={(delta) =>
+              applySessionUpdate(
+                controller.adjustAtreidesDiceUsed(session, delta),
+              )
+            }
           />
         )}
 
@@ -393,6 +467,9 @@ export function App({ controller }: AppProps) {
             }
             onStartAtreidesCombat={handleStartAtreidesCombat}
             onStartCombatFromDecision={handleStartCombatFromDecision}
+            onSetBotBrain={(brain) =>
+              applySessionUpdate(controller.setBotBrain(session, brain))
+            }
           />
         )}
 
@@ -488,6 +565,12 @@ export function App({ controller }: AppProps) {
             session={session}
             onSetCombatEndRule={(rule) =>
               applySessionUpdate(controller.setCombatEndRule(session, rule))
+            }
+            onSetSoundEnabled={(enabled) =>
+              applySessionUpdate(controller.setSoundEnabled(session, enabled))
+            }
+            onSetBotBrain={(brain) =>
+              applySessionUpdate(controller.setBotBrain(session, brain))
             }
             onResetSession={() => {
               setUndoStack([]);

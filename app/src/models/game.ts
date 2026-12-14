@@ -312,10 +312,92 @@ export interface SpiceHarvestPlan {
   readonly summarySteps: readonly string[];
 }
 
+export type PrescienceId =
+  | 'fremen_call_mahdi'
+  | 'paul_drinks_water'
+  | 'tahaddi_challenge'
+  | 'stunted_worms'
+  | 'ya_hya_chouhada'
+  | 'mudir_sandride'
+  | 'lisan_al_gaib'
+  | 'jessica_trains_paul'
+  | 'young_men_razzia'
+  | 'hidden_wind_traps'
+  | 'desert_war'
+  | 'families_flee'
+  | 'dew_collectors'
+  | 'bloody_swords'
+  | 'water_discipline'
+  | 'new_sayyadina';
+
+export type PresciencePhase = 'ACTION_RESOLUTION' | 'ROUND_END';
+export type PrescienceKind = 'BOARD' | 'SPEND' | 'EVENT' | 'REVEAL' | 'REMOVE';
+
+export interface PrescienceTriple {
+  readonly kwisatzHaderach: number;
+  readonly sandDwellers: number;
+  readonly jihad: number;
+}
+
+export interface PrescienceCardSpec {
+  readonly id: PrescienceId;
+  readonly titleEn: string;
+  readonly phase: PresciencePhase;
+  readonly kind: PrescienceKind;
+  readonly advance: PrescienceTriple;
+  readonly textEn: string;
+  readonly summaryPt: string;
+}
+
+export type PrescienceEvalStatus = 'MET' | 'UNMET' | 'WATCH' | 'LIMIT_REACHED';
+
+export interface PrescienceEvaluation {
+  readonly status: PrescienceEvalStatus;
+  readonly reasonPt: string;
+  readonly matchingAreaIds: readonly string[];
+}
+
+export interface AtreidesState {
+  readonly prescience: PrescienceTriple;
+  readonly secretObjective: PrescienceTriple;
+  readonly revealedPrescience: readonly PrescienceId[];
+  readonly claimedPrescienceThisRound: readonly PrescienceId[];
+  readonly bgTokensHeld: number;
+  readonly bgTokensReserve: number;
+  readonly bgTokenSlotted: boolean;
+  readonly atreidesDiceUsed: number;
+  readonly awardedBgMilestones: readonly (4 | 7)[];
+}
+
 export type PlanningDeckSide = 'HARKONNEN' | 'CORRINO';
+
+export type BotBrainId = 'MAHDI' | 'RECRUIT' | 'BASHAR' | 'BARON' | 'MENTAT';
+
+export interface BotBrainProfile {
+  readonly id: BotBrainId;
+  readonly namePt: string;
+  readonly taglinePt: string;
+  readonly descriptionPt: string;
+  readonly temperature: number;
+  readonly threatWeight: number;
+  readonly attackCaution: number;
+  readonly useOrnithopter: boolean;
+  readonly planWeight: number;
+  readonly planHorizon: number;
+  readonly lookahead: boolean;
+}
+
+export interface BrainPlan {
+  readonly brain: Exclude<BotBrainId, 'MAHDI'>;
+  readonly kind: 'PUSH_SIETCH' | 'DEFEND_SETTLEMENT';
+  readonly targetAreaId: string;
+  readonly createdAtRound: number;
+}
 
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
+  readonly soundEnabled: boolean;
+  readonly botBrain: BotBrainId;
 }
 
 export interface GameSession {
@@ -344,6 +426,8 @@ export interface GameSession {
   readonly spentLeaderCards: readonly HarkonnenNamedLeader[];
   readonly emperorShaddamInPlay: boolean;
   readonly feydEnteredEarly: boolean;
+  readonly brainPlan: BrainPlan | null;
+  readonly atreides: AtreidesState;
   readonly board: BoardState;
   readonly config: GameConfig;
 }

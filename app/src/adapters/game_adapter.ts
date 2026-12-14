@@ -1,10 +1,22 @@
 import type { BoardState } from '../models/board';
-import type { GameSession } from '../models/game';
+import type { AtreidesState, GameSession } from '../models/game';
 import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
+
+const DEFAULT_ATREIDES_STATE: AtreidesState = {
+  prescience: { kwisatzHaderach: 0, sandDwellers: 0, jihad: 0 },
+  secretObjective: { kwisatzHaderach: 0, sandDwellers: 0, jihad: 0 },
+  revealedPrescience: [],
+  claimedPrescienceThisRound: [],
+  bgTokensHeld: 1,
+  bgTokensReserve: 4,
+  bgTokenSlotted: false,
+  atreidesDiceUsed: 0,
+  awardedBgMilestones: [],
+};
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 5,
+    schemaVersion: 7,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -41,6 +53,18 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     spentLeaderCards: [...model.spentLeaderCards],
     emperorShaddamInPlay: model.emperorShaddamInPlay,
     feydEnteredEarly: model.feydEnteredEarly,
+    brainPlan: model.brainPlan ? { ...model.brainPlan } : null,
+    atreides: {
+      prescience: { ...model.atreides.prescience },
+      secretObjective: { ...model.atreides.secretObjective },
+      revealedPrescience: [...model.atreides.revealedPrescience],
+      claimedPrescienceThisRound: [...model.atreides.claimedPrescienceThisRound],
+      bgTokensHeld: model.atreides.bgTokensHeld,
+      bgTokensReserve: model.atreides.bgTokensReserve,
+      bgTokenSlotted: model.atreides.bgTokenSlotted,
+      atreidesDiceUsed: model.atreides.atreidesDiceUsed,
+      awardedBgMilestones: [...model.atreides.awardedBgMilestones],
+    },
     board: {
       areas: Object.fromEntries(
         Object.entries(model.board.areas).map(([id, area]) => [
@@ -62,6 +86,8 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     },
     config: {
       combatEndRule: model.config.combatEndRule,
+      soundEnabled: model.config.soundEnabled,
+      botBrain: model.config.botBrain,
     },
   };
 }
@@ -123,9 +149,13 @@ export function trySessionWireToModel(
     spentLeaderCards: parsed.spentLeaderCards ?? [],
     emperorShaddamInPlay: parsed.emperorShaddamInPlay ?? false,
     feydEnteredEarly: parsed.feydEnteredEarly ?? false,
+    brainPlan: parsed.brainPlan ?? null,
+    atreides: parsed.atreides ?? DEFAULT_ATREIDES_STATE,
     board: resolvedBoard,
     config: {
       combatEndRule: parsed.config.combatEndRule,
+      soundEnabled: parsed.config.soundEnabled ?? true,
+      botBrain: parsed.config.botBrain ?? 'MAHDI',
     },
   };
 }

@@ -189,7 +189,7 @@ export interface ContinueAttackDecision {
 export function shouldHarkonnenContinueAttack(
   harkonnenLegion: LegionComposition,
   atreidesLegion: LegionComposition,
-  config: GameConfig,
+  config: Pick<GameConfig, 'combatEndRule'>,
 ): ContinueAttackDecision {
   const harkUnits =
     harkonnenLegion.regularUnits +
