@@ -41,6 +41,33 @@ export const cardOcrScanWireSchema = z.object({
   maxResults: z.number().int().min(1).max(10).default(3),
 });
 
+export const actionDieFaceWireSchema = z.enum([
+  'LEADERSHIP',
+  'STRATEGY',
+  'DEPLOYMENT',
+  'MENTAT',
+  'HOUSE',
+]);
+
+export const diePatchWireSchema = z.array(z.number().finite()).length(256);
+
+export const dieFaceTemplateWireSchema = z.object({
+  face: actionDieFaceWireSchema,
+  patch: diePatchWireSchema,
+  previewDataUrl: z.string().max(60000).optional(),
+  calibratedAtIso: z.string().min(1),
+});
+
+export const dieCalibrationListWireSchema = z.array(dieFaceTemplateWireSchema).max(20);
+
+export const dieScanWireSchema = z.object({
+  samplePatch: diePatchWireSchema,
+  templates: dieCalibrationListWireSchema,
+  maxResults: z.number().int().min(1).max(5).default(2),
+});
+
 export type QuadCornersWire = z.infer<typeof quadCornersWireSchema>;
 export type BoardVisionScanWire = z.infer<typeof boardVisionScanWireSchema>;
 export type CardOcrScanWire = z.infer<typeof cardOcrScanWireSchema>;
+export type DieFaceTemplateWire = z.infer<typeof dieFaceTemplateWireSchema>;
+export type DieScanWire = z.infer<typeof dieScanWireSchema>;

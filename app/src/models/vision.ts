@@ -1,4 +1,4 @@
-import type { PlanningDeckSide } from './game';
+import type { ActionDieFace, PlanningDeckSide } from './game';
 
 export interface Point2D {
   readonly x: number;
@@ -112,4 +112,34 @@ export interface CardVisionAnalysis {
   readonly filter: CardScanFilter;
   readonly candidates: readonly CardVisionCandidate[];
   readonly topConfidence: number;
+}
+
+export const DIE_PATCH_SIZE = 16;
+export const DIE_PATCH_LENGTH = DIE_PATCH_SIZE * DIE_PATCH_SIZE;
+
+export type DieRotationDeg = 0 | 90 | 180 | 270;
+
+export interface DieFaceTemplate {
+  readonly face: ActionDieFace;
+  /** Patch 16x16 (256 valores) em tons de cinza [0..255] ou já normalizado */
+  readonly patch: readonly number[];
+  readonly previewDataUrl?: string;
+  readonly calibratedAtIso: string;
+}
+
+export interface DieVisionCandidate {
+  readonly face: ActionDieFace;
+  /** Correlação normalizada (NCC) [-1..1] */
+  readonly ncc: number;
+  /** Confiança intuitiva [0..100] */
+  readonly confidence: number;
+  readonly bestRotationDeg: DieRotationDeg;
+}
+
+export interface DieVisionAnalysis {
+  readonly candidates: readonly DieVisionCandidate[];
+  readonly bestFace: ActionDieFace | null;
+  readonly topConfidence: number;
+  readonly calibratedFacesCount: number;
+  readonly marginToSecond: number;
 }

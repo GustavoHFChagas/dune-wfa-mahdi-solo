@@ -1,11 +1,14 @@
 import type {
   AreaVisionSample,
   CardScanFilter,
+  DieFaceTemplate,
   QuadCorners,
 } from '../models/vision';
 import {
   boardVisionScanWireSchema,
   cardOcrScanWireSchema,
+  dieCalibrationListWireSchema,
+  dieScanWireSchema,
   quadCornersWireSchema,
 } from '../wire/vision_wire';
 
@@ -39,6 +42,38 @@ export function tryParseCardOcrScan(raw: unknown): ParsedCardOcrScan | null {
   return {
     rawText: parsed.data.rawText,
     filter: parsed.data.filter,
+    maxResults: parsed.data.maxResults,
+  };
+}
+
+export function tryParseDieTemplates(raw: unknown): readonly DieFaceTemplate[] {
+  const parsed = dieCalibrationListWireSchema.safeParse(raw);
+  if (!parsed.success) return [];
+  return parsed.data.map((item) => ({
+    face: item.face,
+    patch: item.patch,
+    ...(item.previewDataUrl ? { previewDataUrl: item.previewDataUrl } : {}),
+    calibratedAtIso: item.calibratedAtIso,
+  }));
+}
+
+export interface ParsedDieScan {
+  readonly samplePatch: readonly number[];
+  readonly templates: readonly DieFaceTemplate[];
+  readonly maxResults: number;
+}
+
+export function tryParseDieScan(raw: unknown): ParsedDieScan | null {
+  const parsed = dieScanWireSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return {
+    samplePatch: parsed.data.samplePatch,
+    templates: parsed.data.templates.map((item) => ({
+      face: item.face,
+      patch: item.patch,
+      ...(item.previewDataUrl ? { previewDataUrl: item.previewDataUrl } : {}),
+      calibratedAtIso: item.calibratedAtIso,
+    })),
     maxResults: parsed.data.maxResults,
   };
 }
