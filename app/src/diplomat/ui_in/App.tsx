@@ -23,6 +23,7 @@ import type {
 import type { ActionDieFace, GameSession, WizardFlowId } from '../../models/game';
 import { BotTurnTab } from './components/BotTurnTab';
 import { CombatSpiceTab } from './components/CombatSpiceTab';
+import { ART_ASSETS } from './components/DuneAssets';
 import { SietchIcon } from './components/DuneIcons';
 import { RoundTab } from './components/RoundTab';
 import { RulesSettingsTab } from './components/RulesSettingsTab';
@@ -143,9 +144,14 @@ export function App({ controller }: AppProps) {
   const stats = controller.getDerivedStats(session);
 
   return (
-    <div className="min-h-dvh bg-stone-950 text-amber-50 flex flex-col pb-20 sm:pb-6">
-      {/* Header fixo com indicadores essenciais de mesa */}
-      <header className="sticky top-0 z-20 border-b border-amber-900/50 bg-stone-950/90 backdrop-blur px-4 py-2.5">
+    <div className="min-h-dvh text-amber-50 flex flex-col pb-20 sm:pb-6">
+      {/* Header fixo com arte atmosférica de Arrakis e indicadores de mesa */}
+      <header
+        className="sticky top-0 z-20 border-b border-amber-700/50 bg-stone-950/95 backdrop-blur px-4 py-2.5 bg-cover bg-center"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(14, 9, 5, 0.72) 0%, rgba(17, 11, 6, 0.94) 100%), url(${ART_ASSETS.arrakisBanner})`,
+        }}
+      >
         <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[10px] uppercase tracking-[0.22em] text-amber-500">

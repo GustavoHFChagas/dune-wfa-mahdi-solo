@@ -9,10 +9,12 @@ import {
   Swords,
 } from 'lucide-react';
 import {
-  CarryallIcon,
-  HarvesterIcon,
+  ART_ASSETS,
+  MiniThumb,
+  VEHICLE_MINI_ASSETS,
+} from './DuneAssets';
+import {
   ImperiumFactionIcon,
-  OrnithopterIcon,
   SietchIcon,
   SpiceIcon,
 } from './DuneIcons';
@@ -84,7 +86,7 @@ export function RoundTab({
   return (
     <div className="space-y-4">
       {/* Stepper de Fases do Round */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+      <section className="dune-card rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-amber-400">
             Sequência do Round {session.round}
@@ -243,7 +245,7 @@ export function RoundTab({
       </section>
 
       {/* Cartas Táticas: [HS] e [TS] */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+      <section className="dune-card rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-amber-400">
             <Layers className="h-4 w-4" />
@@ -323,21 +325,26 @@ export function RoundTab({
       </section>
 
       {/* The Spice Must Flow Board */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="dune-card rounded-2xl overflow-hidden">
+        <div
+          className="px-4 py-3 border-b border-amber-800/40 bg-cover bg-center flex flex-wrap items-center justify-between gap-2"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(20, 12, 7, 0.92) 0%, rgba(20, 12, 7, 0.68) 65%, rgba(20, 12, 7, 0.85) 100%), url(${ART_ASSETS.harvesterDune})`,
+          }}
+        >
           <div className="flex items-center gap-2 text-amber-400">
             <SpiceIcon className="h-5 w-5" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider">
+            <h2 className="text-sm font-semibold dune-title">
               The Spice Must Flow
             </h2>
           </div>
           <button
             type="button"
             onClick={onToggleSpiceReserve}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border transition backdrop-blur-sm ${
               session.spiceReserve === 1
-                ? 'border-amber-500 bg-amber-600/20 text-amber-200'
-                : 'border-stone-700 bg-stone-950 text-stone-400'
+                ? 'border-amber-500 bg-amber-600/30 text-amber-100'
+                : 'border-stone-700 bg-stone-950/80 text-stone-300'
             }`}
           >
             <SpiceIcon className="h-3.5 w-3.5" />
@@ -345,30 +352,31 @@ export function RoundTab({
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 rounded-xl border border-amber-800/40 bg-stone-950/80 p-3 text-center">
-          <div>
+        <div className="p-4 space-y-3">
+        <div className="grid grid-cols-4 gap-2 rounded-xl border border-amber-800/40 bg-stone-950/80 p-3 text-center items-center">
+          <div className="flex flex-col items-center justify-center">
             <p className="text-[11px] text-stone-400">Dados Disp.</p>
-            <p className="text-lg font-bold text-amber-300">{stats.availableDice}</p>
+            <p className="text-xl font-bold text-amber-300">{stats.availableDice}</p>
             <p className="text-[10px] text-stone-500">({stats.lockedDice} trav.)</p>
           </div>
           <div className="flex flex-col items-center">
-            <HarvesterIcon className="h-4 w-4 text-amber-400 mb-0.5" />
-            <p className="text-[10px] text-stone-400">Harvesters</p>
-            <p className="text-lg font-bold text-amber-100">
+            <MiniThumb src={VEHICLE_MINI_ASSETS.harvester} alt="Harvester" size="sm" />
+            <p className="text-[10px] text-stone-400 mt-0.5">Harvesters</p>
+            <p className="text-lg font-bold text-amber-100 leading-tight">
               {stats.activeRow.harvesters}
             </p>
           </div>
           <div className="flex flex-col items-center">
-            <OrnithopterIcon className="h-4 w-4 text-amber-400 mb-0.5" />
-            <p className="text-[10px] text-stone-400">Ornithopters</p>
-            <p className="text-lg font-bold text-amber-100">
+            <MiniThumb src={VEHICLE_MINI_ASSETS.ornithopter} alt="Ornithopter" size="sm" />
+            <p className="text-[10px] text-stone-400 mt-0.5">Ornithopters</p>
+            <p className="text-lg font-bold text-amber-100 leading-tight">
               {stats.activeRow.ornithopters}
             </p>
           </div>
           <div className="flex flex-col items-center">
-            <CarryallIcon className="h-4 w-4 text-amber-400 mb-0.5" />
-            <p className="text-[10px] text-stone-400">Carryalls</p>
-            <p className="text-lg font-bold text-amber-100">
+            <MiniThumb src={VEHICLE_MINI_ASSETS.carryall} alt="Carryall" size="sm" />
+            <p className="text-[10px] text-stone-400 mt-0.5">Carryalls</p>
+            <p className="text-lg font-bold text-amber-100 leading-tight">
               {stats.activeRow.carryalls}
             </p>
           </div>
@@ -466,6 +474,7 @@ export function RoundTab({
               {IMPERIUM_FACTION_LABELS[ban].banSummary}
             </p>
           ))}
+        </div>
         </div>
       </section>
     </div>

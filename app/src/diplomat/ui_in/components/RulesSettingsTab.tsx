@@ -57,7 +57,7 @@ export function RulesSettingsTab({
   return (
     <div className="space-y-4">
       {/* Alternador: Guia de Mesa (Passo a Passo) vs Regras Especiais Mahdi */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+      <section className="dune-card rounded-2xl p-4 space-y-3">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -134,7 +134,7 @@ export function RulesSettingsTab({
       </section>
 
       {/* Configurações & Backup da Partida */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-4">
+      <section className="dune-card rounded-2xl p-4 space-y-4">
         <div className="flex items-center gap-2 text-amber-400">
           <Settings className="h-5 w-5" />
           <h2 className="text-sm font-semibold uppercase tracking-wider">

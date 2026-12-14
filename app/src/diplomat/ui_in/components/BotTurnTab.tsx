@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
+import { LEADER_MINI_ASSETS, MiniThumb } from './DuneAssets';
 import { ActionDieFaceIcon } from './DuneIcons';
 import {
   ACTION_DIE_LABELS,
@@ -82,7 +83,7 @@ export function BotTurnTab({
   return (
     <div className="space-y-4">
       {/* Rolador e Tracker de Dados Harkonnen */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+      <section className="dune-card-harkonnen rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-amber-400">
             <Dices className="h-5 w-5" />
@@ -214,10 +215,10 @@ export function BotTurnTab({
 
       {/* Regeneration Tank + Reinforcements + Mentat Deck */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+        <section className="dune-card-harkonnen rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-red-400">
             <HeartPulse className="h-4 w-4" />
-            <h3 className="text-sm font-semibold uppercase tracking-wider">
+            <h3 className="text-sm font-semibold dune-title">
               Regeneration Tank (Avança a cada dado)
             </h3>
           </div>
@@ -226,23 +227,41 @@ export function BotTurnTab({
             {session.regenerationTank.map((leader, idx) => (
               <div
                 key={TANK_SLOT_LABELS[idx]}
-                className="rounded-xl border border-stone-800 bg-stone-950/80 p-2 text-center min-h-[68px] flex flex-col justify-between"
+                className={`rounded-xl border p-2 text-center min-h-[104px] flex flex-col items-center justify-between ${
+                  leader
+                    ? 'border-red-700/70 bg-gradient-to-b from-red-950/60 to-stone-950/90'
+                    : 'border-stone-800 bg-stone-950/80'
+                }`}
               >
                 <span className="text-[10px] font-bold text-stone-500">
                   {TANK_SLOT_LABELS[idx]}
                 </span>
-                <span
-                  className={`text-[11px] font-semibold leading-tight ${
-                    leader ? 'text-red-300' : 'text-stone-700'
-                  }`}
-                >
-                  {leader ? LEADER_LABELS[leader] : 'Vazio'}
-                </span>
+                {leader ? (
+                  <>
+                    <MiniThumb
+                      src={LEADER_MINI_ASSETS[leader]}
+                      alt={LEADER_LABELS[leader]}
+                      size="md"
+                    />
+                    <span className="text-[10px] font-semibold leading-tight text-red-200">
+                      {LEADER_LABELS[leader]}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] font-medium text-stone-700 my-auto">
+                    Vazio
+                  </span>
+                )}
               </div>
             ))}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <MiniThumb
+              src={LEADER_MINI_ASSETS[selectedLeader]}
+              alt={LEADER_LABELS[selectedLeader]}
+              size="sm"
+            />
             <select
               value={selectedLeader}
               onChange={(e) =>
@@ -259,14 +278,14 @@ export function BotTurnTab({
             <button
               type="button"
               onClick={() => onInjureLeader(selectedLeader)}
-              className="rounded-xl bg-red-800/80 px-3 py-2 text-xs font-semibold text-red-50 hover:bg-red-700"
+              className="rounded-xl bg-red-800/90 px-3 py-2 text-xs font-semibold text-red-50 hover:bg-red-700"
             >
-              Inserir no Tanque
+              Inserir
             </button>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+        <section className="dune-card rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-400">
             <Layers className="h-4 w-4" />
             <h3 className="text-sm font-semibold uppercase tracking-wider">

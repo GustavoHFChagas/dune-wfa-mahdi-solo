@@ -88,7 +88,7 @@ export function WizardPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-amber-800/50 bg-stone-900/80 p-4 space-y-4">
+    <section className="dune-card rounded-2xl p-4 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-amber-400">
           <Compass className="h-5 w-5" />

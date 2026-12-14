@@ -6,6 +6,12 @@ import type {
   CombatOutcomeInput,
 } from '../../../models/board';
 import type { GameSession, LegionComposition } from '../../../models/game';
+import {
+  ART_ASSETS,
+  MiniThumb,
+  UNIT_MINI_ASSETS,
+  VEHICLE_MINI_ASSETS,
+} from './DuneAssets';
 import { SpiceIcon } from './DuneIcons';
 
 interface CombatSpiceTabProps {
@@ -39,18 +45,22 @@ const DEFAULT_ATREIDES: LegionComposition = {
 interface CounterRowProps {
   readonly label: string;
   readonly value: number;
+  readonly miniSrc?: string;
   readonly onChange: (next: number) => void;
 }
 
-function CounterRow({ label, value, onChange }: CounterRowProps) {
+function CounterRow({ label, value, miniSrc, onChange }: CounterRowProps) {
   return (
     <div className="flex items-center justify-between gap-2 py-1">
-      <span className="text-xs text-stone-300">{label}</span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2 min-w-0">
+        {miniSrc && <MiniThumb src={miniSrc} alt={label} size="xs" />}
+        <span className="text-xs text-stone-200 truncate">{label}</span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200"
+          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200 hover:bg-stone-700"
         >
           -
         </button>
@@ -60,7 +70,7 @@ function CounterRow({ label, value, onChange }: CounterRowProps) {
         <button
           type="button"
           onClick={() => onChange(value + 1)}
-          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200"
+          className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 text-sm font-bold text-stone-200 hover:bg-stone-700"
         >
           +
         </button>
@@ -152,13 +162,20 @@ export function CombatSpiceTab({
   return (
     <div className="space-y-4">
       {/* Calculadora de Combate & Critério E */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-4">
-        <div className="flex items-center gap-2 text-red-400">
-          <Swords className="h-5 w-5" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider">
+      <section className="dune-card rounded-2xl overflow-hidden">
+        <div
+          className="px-4 py-3 border-b border-amber-800/40 bg-cover bg-center flex items-center gap-2 text-red-300"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(24, 11, 10, 0.92) 0%, rgba(20, 12, 7, 0.65) 60%, rgba(20, 12, 7, 0.88) 100%), url(${ART_ASSETS.fremenDesert})`,
+          }}
+        >
+          <Swords className="h-5 w-5 text-red-400" />
+          <h2 className="text-sm font-semibold dune-title text-amber-100">
             Calculadora de Combat Power & Combate (Critério E)
           </h2>
         </div>
+
+        <div className="p-4 space-y-4">
 
         {/* Banner de Combate Vinculado ao Mapa */}
         {activeCombat && (
@@ -218,8 +235,8 @@ export function CombatSpiceTab({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Legião Harkonnen */}
-          <div className="rounded-xl border border-red-900/50 bg-stone-950/80 p-3 space-y-1">
-            <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+          <div className="dune-card-harkonnen rounded-xl p-3 space-y-1">
+            <div className="flex items-center justify-between pb-1.5 border-b border-red-900/50">
               <span className="text-xs font-bold uppercase text-red-300">
                 Legião Harkonnen (Bot)
               </span>
@@ -229,26 +246,31 @@ export function CombatSpiceTab({
             </div>
             <CounterRow
               label="Regular Units"
+              miniSrc={UNIT_MINI_ASSETS.harkonnenRegular}
               value={harkonnen.regularUnits}
               onChange={(v) => updateHarkonnen('regularUnits', v)}
             />
             <CounterRow
               label="Elite Units"
+              miniSrc={UNIT_MINI_ASSETS.harkonnenElite}
               value={harkonnen.eliteUnits}
               onChange={(v) => updateHarkonnen('eliteUnits', v)}
             />
             <CounterRow
               label="Sardaukar Units"
+              miniSrc={UNIT_MINI_ASSETS.harkonnenSardaukar}
               value={harkonnen.specialEliteUnits}
               onChange={(v) => updateHarkonnen('specialEliteUnits', v)}
             />
             <CounterRow
               label="Bashar Leaders"
+              miniSrc={UNIT_MINI_ASSETS.harkonnenBashar}
               value={harkonnen.genericLeaders}
               onChange={(v) => updateHarkonnen('genericLeaders', v)}
             />
             <CounterRow
               label="Named Leaders"
+              miniSrc={UNIT_MINI_ASSETS.harkonnenNamed}
               value={harkonnen.namedLeaders}
               onChange={(v) => updateHarkonnen('namedLeaders', v)}
             />
@@ -260,8 +282,8 @@ export function CombatSpiceTab({
           </div>
 
           {/* Legião Atreides */}
-          <div className="rounded-xl border border-emerald-900/50 bg-stone-950/80 p-3 space-y-1">
-            <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+          <div className="dune-card-atreides rounded-xl p-3 space-y-1">
+            <div className="flex items-center justify-between pb-1.5 border-b border-emerald-900/50">
               <span className="text-xs font-bold uppercase text-emerald-300">
                 Legião Atreides (Você)
               </span>
@@ -271,26 +293,31 @@ export function CombatSpiceTab({
             </div>
             <CounterRow
               label="Regular Units"
+              miniSrc={UNIT_MINI_ASSETS.atreidesRegular}
               value={atreides.regularUnits}
               onChange={(v) => updateAtreides('regularUnits', v)}
             />
             <CounterRow
               label="Elite Units"
+              miniSrc={UNIT_MINI_ASSETS.atreidesElite}
               value={atreides.eliteUnits}
               onChange={(v) => updateAtreides('eliteUnits', v)}
             />
             <CounterRow
               label="Fedaykin Units"
+              miniSrc={UNIT_MINI_ASSETS.atreidesFedaykin}
               value={atreides.specialEliteUnits}
               onChange={(v) => updateAtreides('specialEliteUnits', v)}
             />
             <CounterRow
               label="Naib Leaders"
+              miniSrc={UNIT_MINI_ASSETS.atreidesNaib}
               value={atreides.genericLeaders}
               onChange={(v) => updateAtreides('genericLeaders', v)}
             />
             <CounterRow
               label="Named Leaders"
+              miniSrc={UNIT_MINI_ASSETS.atreidesNamed}
               value={atreides.namedLeaders}
               onChange={(v) => updateAtreides('namedLeaders', v)}
             />
@@ -479,20 +506,28 @@ export function CombatSpiceTab({
             </p>
           </div>
         )}
+        </div>
       </section>
 
       {/* Otimizador de Especiaria (Fase 4) */}
-      <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-amber-400">
+      <section className="dune-card rounded-2xl overflow-hidden">
+        <div
+          className="px-4 py-3 border-b border-amber-800/40 bg-cover bg-center flex items-center gap-2 text-amber-400"
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(20, 12, 7, 0.92) 0%, rgba(20, 12, 7, 0.65) 65%, rgba(20, 12, 7, 0.88) 100%), url(${ART_ASSETS.harvesterDune})`,
+          }}
+        >
           <SpiceIcon className="h-5 w-5" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider">
+          <h2 className="text-sm font-semibold dune-title text-amber-100">
             Fase 4 · Otimizador de Spice Harvesting
           </h2>
         </div>
 
+        <div className="p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-stone-800 bg-stone-950/80 p-3">
           <CounterRow
             label="Harvesters em Desert (1 Spice)"
+            miniSrc={VEHICLE_MINI_ASSETS.harvester}
             value={desertHarvesters}
             onChange={(v) => {
               setSpiceAppliedFeedback(null);
@@ -501,6 +536,7 @@ export function CombatSpiceTab({
           />
           <CounterRow
             label="Harvesters em Deep Desert (2 Spice)"
+            miniSrc={VEHICLE_MINI_ASSETS.harvester}
             value={deepDesertHarvesters}
             onChange={(v) => {
               setSpiceAppliedFeedback(null);
@@ -543,6 +579,7 @@ export function CombatSpiceTab({
               </span>
             )}
           </div>
+        </div>
         </div>
       </section>
     </div>
