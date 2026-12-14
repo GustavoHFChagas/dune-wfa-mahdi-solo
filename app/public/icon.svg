@@ -1,8 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#1c140d"/>
-  <circle cx="256" cy="212" r="110" fill="#d97706" opacity="0.9"/>
-  <circle cx="290" cy="186" r="78" fill="#1c140d"/>
-  <path d="M40 370 Q160 280 280 340 T472 320 L472 460 Q256 490 40 460 Z" fill="#92400e"/>
-  <path d="M40 405 Q200 330 340 385 T472 375 L472 472 L40 472 Z" fill="#b45309"/>
-  <circle cx="256" cy="256" r="228" fill="none" stroke="#f59e0b" stroke-width="10" opacity="0.5"/>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#302013"/>
+      <stop offset="65%" stop-color="#1c140d"/>
+      <stop offset="100%" stop-color="#120d08"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#d97706" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="duneBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <linearGradient id="duneFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="55%" stop-color="#9a3412"/>
+      <stop offset="100%" stop-color="#431407"/>
+    </linearGradient>
+    <clipPath id="roundedClip">
+      <rect width="512" height="512" rx="108"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#roundedClip)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <circle cx="256" cy="206" r="190" fill="url(#sunGlow)"/>
+
+    <!-- Eclipsed Arrakis Sun / Crescent -->
+    <circle cx="256" cy="204" r="106" fill="url(#sun)"/>
+    <circle cx="294" cy="176" r="76" fill="#1c140d"/>
+
+    <!-- Spice stars -->
+    <circle cx="136" cy="126" r="4" fill="#fde68a" opacity="0.75"/>
+    <circle cx="382" cy="144" r="3" fill="#fbbf24" opacity="0.65"/>
+    <circle cx="164" cy="96" r="2.5" fill="#fbbf24" opacity="0.5"/>
+
+    <!-- Desert Dunes -->
+    <path d="M-10 356 Q130 278 272 332 T522 308 L522 522 L-10 522 Z" fill="url(#duneBack)"/>
+    <path d="M-10 398 Q182 326 336 382 T522 366 L522 522 L-10 522 Z" fill="url(#duneFront)"/>
+    <path d="M-10 442 Q220 404 522 454 L522 522 L-10 522 Z" fill="#291408" opacity="0.75"/>
+
+    <!-- Imperial Golden Ring & Compass Ticks -->
+    <circle cx="256" cy="256" r="218" fill="none" stroke="#f59e0b" stroke-width="6" opacity="0.55"/>
+    <circle cx="256" cy="256" r="204" fill="none" stroke="#fbbf24" stroke-width="2" opacity="0.25"/>
+    <line x1="256" y1="24" x2="256" y2="54" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+    <line x1="256" y1="458" x2="256" y2="488" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+    <line x1="24" y1="256" x2="54" y2="256" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+    <line x1="458" y1="256" x2="488" y2="256" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+  </g>
 </svg>

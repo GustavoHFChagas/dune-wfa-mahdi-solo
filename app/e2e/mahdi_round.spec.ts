@@ -130,17 +130,58 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     await expect(page.getByText('0/10')).toBeVisible();
   });
 
-  test('serve manifest PWA válido no build de produção', async ({ request }) => {
+  test('serve manifest PWA válido, ícones PNG (Android/iOS/Desktop), meta tags iOS e Service Worker', async ({
+    page,
+    request,
+  }) => {
     const res = await request.get('/manifest.webmanifest');
     expect(res.ok()).toBe(true);
     const manifest = (await res.json()) as {
+      name: string;
       short_name: string;
       display: string;
-      icons: unknown[];
+      start_url: string;
+      scope: string;
+      icons: { src: string; sizes: string; type: string; purpose?: string }[];
     };
     expect(manifest.short_name).toBe('Mahdi Solo');
     expect(manifest.display).toBe('standalone');
-    expect(manifest.icons.length).toBeGreaterThan(0);
+    expect(
+      manifest.icons.some((i) => i.sizes === '192x192' && i.type === 'image/png'),
+    ).toBe(true);
+    expect(
+      manifest.icons.some((i) => i.sizes === '512x512' && i.type === 'image/png'),
+    ).toBe(true);
+    expect(
+      manifest.icons.some(
+        (i) => i.sizes === '512x512' && i.purpose?.includes('maskable'),
+      ),
+    ).toBe(true);
+
+    // Garante que todos os ícones + apple-touch-icon + Service Worker são servidos com 200 OK
+    for (const assetPath of [
+      '/pwa-192x192.png',
+      '/pwa-512x512.png',
+      '/pwa-maskable-512x512.png',
+      '/apple-touch-icon.png',
+      '/sw.js',
+    ]) {
+      const assetRes = await request.get(assetPath);
+      expect(assetRes.ok(), `Expected ${assetPath} to return 200`).toBe(true);
+    }
+
+    // Verifica meta tags iOS/Safari e link de manifest no HTML renderizado
+    await page.goto('/');
+    await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+    await expect(
+      page.locator('meta[name="apple-mobile-web-app-capable"][content="yes"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('meta[name="apple-mobile-web-app-title"][content="Mahdi Solo"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('link[rel="apple-touch-icon"]'),
+    ).toHaveCount(1);
   });
 
   test('consulta catálogo de 36 cartas do Bot, ativa Emperor Shaddam IV e verifica CHOAM Ban (SL=5)', async ({
