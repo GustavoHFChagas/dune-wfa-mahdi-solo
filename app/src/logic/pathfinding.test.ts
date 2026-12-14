@@ -8,11 +8,11 @@ import {
 } from './pathfinding';
 
 describe('pathfinding (Shortest Path & 5 Critérios de Desempate A3)', () => {
-  it('calcula menor distância BFS no grafo de Arrakis', () => {
+  it('calcula menor distância BFS no grafo real de 101 áreas de Arrakis', () => {
     const board = createInitialBoardState();
-    // arrakeen -> imperial-basin -> shield-wall-ne -> gara-kulon (dist 3) ou arrakeen -> rimwall-west -> shield-wall-ne -> gara-kulon (3)
+    // arrakeen -> imperial-basin -> s5-5 -> s5-8 -> s5-9/shield-wall-ne -> gara-kulon (dist 5)
     const dist = computeAreaDistance('arrakeen', 'gara-kulon', board, [], true);
-    expect(dist).toBe(3);
+    expect(dist).toBe(5);
   });
 
   it('usa Ornithopter conectado ao setor para saltar 2 áreas e reduzir distância', () => {
@@ -26,7 +26,7 @@ describe('pathfinding (Shortest Path & 5 Critérios de Desempate A3)', () => {
     };
 
     const twoAway = getAreasExactlyTwoStepsAway('arrakeen');
-    expect(twoAway).toContain('shield-wall-ne');
+    expect(twoAway).toContain('s5-5');
 
     const step = findBestMoveStepTowardsTarget(
       'arrakeen',
@@ -37,7 +37,7 @@ describe('pathfinding (Shortest Path & 5 Critérios de Desempate A3)', () => {
     );
     expect(step).not.toBeNull();
     expect(step?.usedOrnithopterAirZone).toBe('AZ_NE_BORDER');
-    expect(step?.newDistanceToTarget).toBe(1);
+    expect(step?.newDistanceToTarget).toBe(3);
   });
 
   it('desempata Shortest Path priorizando legião Harkonnen abaixo do Stacking Limit (Critério 1)', () => {

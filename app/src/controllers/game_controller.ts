@@ -11,6 +11,7 @@ import {
 import {
   ARRAKIS_AIR_ZONES,
   ARRAKIS_AREAS,
+  ARRAKIS_IMPASSABLE_BORDERS,
   createInitialBoardState,
 } from '../logic/arrakis_map';
 import {
@@ -204,6 +205,7 @@ export interface GameController {
   // Fase 2 — Mapa & Bot Autônomo
   getMapAreas(): readonly MapAreaSpec[];
   getMapAirZones(): readonly AirZoneSpec[];
+  getMapImpassableBorders(): readonly (readonly [string, string])[];
   updateAreaState(
     session: GameSession,
     areaId: string,
@@ -448,6 +450,7 @@ export function createGameController(
     // === FASE 2: MAPA & BOT AUTÔNOMO ===
     getMapAreas: () => ARRAKIS_AREAS,
     getMapAirZones: () => ARRAKIS_AIR_ZONES,
+    getMapImpassableBorders: () => ARRAKIS_IMPASSABLE_BORDERS,
 
     updateAreaState(session, areaId, nextArea) {
       return persist({

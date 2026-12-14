@@ -55,6 +55,9 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
       .click();
 
     await expect(page.getByText(/1a · Posicionar \d+ Harvester/i)).toBeVisible();
+    await expect(page.getByText(/Mapa Real \(101 Áreas\)/i)).toBeVisible();
+    await page.getByRole('button', { name: /^Setores$/ }).click();
+    await page.getByRole('button', { name: /^Terreno$/ }).click();
     await page
       .getByRole('button', { name: /Aplicar jogada do Bot no Mapa/i })
       .click();
