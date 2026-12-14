@@ -371,9 +371,33 @@ export interface AtreidesState {
 
 export type PlanningDeckSide = 'HARKONNEN' | 'CORRINO';
 
+export type BotBrainId = 'MAHDI' | 'RECRUIT' | 'BASHAR' | 'BARON' | 'MENTAT';
+
+export interface BotBrainProfile {
+  readonly id: BotBrainId;
+  readonly namePt: string;
+  readonly taglinePt: string;
+  readonly descriptionPt: string;
+  readonly temperature: number;
+  readonly threatWeight: number;
+  readonly attackCaution: number;
+  readonly useOrnithopter: boolean;
+  readonly planWeight: number;
+  readonly planHorizon: number;
+  readonly lookahead: boolean;
+}
+
+export interface BrainPlan {
+  readonly brain: Exclude<BotBrainId, 'MAHDI'>;
+  readonly kind: 'PUSH_SIETCH' | 'DEFEND_SETTLEMENT';
+  readonly targetAreaId: string;
+  readonly createdAtRound: number;
+}
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
   readonly soundEnabled: boolean;
+  readonly botBrain: BotBrainId;
 }
 
 export interface GameSession {
@@ -402,6 +426,7 @@ export interface GameSession {
   readonly spentLeaderCards: readonly HarkonnenNamedLeader[];
   readonly emperorShaddamInPlay: boolean;
   readonly feydEnteredEarly: boolean;
+  readonly brainPlan: BrainPlan | null;
   readonly atreides: AtreidesState;
   readonly board: BoardState;
   readonly config: GameConfig;

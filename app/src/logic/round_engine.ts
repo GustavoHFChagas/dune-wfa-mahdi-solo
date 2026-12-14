@@ -67,11 +67,13 @@ export function createInitialGameSession(
     hawatSchemingCount: 0,
     emperorShaddamInPlay: false,
     feydEnteredEarly: false,
+    brainPlan: null,
     atreides: createInitialAtreidesState(),
     board: createInitialBoardState(),
     config: {
       combatEndRule: 'OFFICIAL_HALF',
       soundEnabled: true,
+      botBrain: 'MAHDI',
     },
   };
 }

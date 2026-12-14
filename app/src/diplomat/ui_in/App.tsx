@@ -467,6 +467,9 @@ export function App({ controller }: AppProps) {
             }
             onStartAtreidesCombat={handleStartAtreidesCombat}
             onStartCombatFromDecision={handleStartCombatFromDecision}
+            onSetBotBrain={(brain) =>
+              applySessionUpdate(controller.setBotBrain(session, brain))
+            }
           />
         )}
 
@@ -565,6 +568,9 @@ export function App({ controller }: AppProps) {
             }
             onSetSoundEnabled={(enabled) =>
               applySessionUpdate(controller.setSoundEnabled(session, enabled))
+            }
+            onSetBotBrain={(brain) =>
+              applySessionUpdate(controller.setBotBrain(session, brain))
             }
             onResetSession={() => {
               setUndoStack([]);

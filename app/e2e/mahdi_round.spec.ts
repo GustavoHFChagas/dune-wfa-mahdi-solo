@@ -209,4 +209,26 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('alterna Cérebro do Bot para Mentat (lookahead) e gera plano persistente + decisão autônoma', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    await switchTab(page, /Mapa/i, /Mapa/i);
+    await page.getByRole('button', { name: /^Mentat$/ }).click();
+    await expect(page.getByText(/Cérebro do Bot: Mentat/i)).toBeVisible();
+    await expect(page.getByText(/Plano Ativo:/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /Strategy/i }).click();
+    await expect(page.getByText(/\[Mentat\]/i)).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

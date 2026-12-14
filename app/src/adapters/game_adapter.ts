@@ -16,7 +16,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -53,6 +53,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     spentLeaderCards: [...model.spentLeaderCards],
     emperorShaddamInPlay: model.emperorShaddamInPlay,
     feydEnteredEarly: model.feydEnteredEarly,
+    brainPlan: model.brainPlan ? { ...model.brainPlan } : null,
     atreides: {
       prescience: { ...model.atreides.prescience },
       secretObjective: { ...model.atreides.secretObjective },
@@ -86,6 +87,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     config: {
       combatEndRule: model.config.combatEndRule,
       soundEnabled: model.config.soundEnabled,
+      botBrain: model.config.botBrain,
     },
   };
 }
@@ -147,11 +149,13 @@ export function trySessionWireToModel(
     spentLeaderCards: parsed.spentLeaderCards ?? [],
     emperorShaddamInPlay: parsed.emperorShaddamInPlay ?? false,
     feydEnteredEarly: parsed.feydEnteredEarly ?? false,
+    brainPlan: parsed.brainPlan ?? null,
     atreides: parsed.atreides ?? DEFAULT_ATREIDES_STATE,
     board: resolvedBoard,
     config: {
       combatEndRule: parsed.config.combatEndRule,
       soundEnabled: parsed.config.soundEnabled ?? true,
+      botBrain: parsed.config.botBrain ?? 'MAHDI',
     },
   };
 }
