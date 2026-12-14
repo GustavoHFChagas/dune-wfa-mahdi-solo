@@ -138,6 +138,7 @@ export function findBestMoveStepTowardsTarget(
   board: BoardState,
   destroyedSietches: readonly SietchId[],
   allowOrnithopter: boolean,
+  stackingLimit: number = STACKING_LIMIT,
 ): PlannedMoveStep | null {
   const startSpec = ARRAKIS_AREA_BY_ID[fromId];
   if (!startSpec) return null;
@@ -184,7 +185,7 @@ export function findBestMoveStepTowardsTarget(
       destId,
       orniZone,
       distToTarget,
-      endsOnMergeableLegion: friendlyUnits > 0 && friendlyUnits < STACKING_LIMIT,
+      endsOnMergeableLegion: friendlyUnits > 0 && friendlyUnits < stackingLimit,
       distToNearestSietch: getDistanceToNearestActiveSietch(
         destId,
         board,

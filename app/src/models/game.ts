@@ -164,7 +164,8 @@ export type HarkonnenNamedLeader =
   | 'BARON_HARKONNEN'
   | 'THUFIR_HAWAT'
   | 'CAPTAIN_ARAMSHAM'
-  | 'GAIUS_HELEN_MOHIAM';
+  | 'GAIUS_HELEN_MOHIAM'
+  | 'EMPEROR_SHADDAM_IV';
 
 export const HARKONNEN_NAMED_LEADERS: readonly HarkonnenNamedLeader[] = [
   'BEAST_RABBAN',
@@ -173,7 +174,98 @@ export const HARKONNEN_NAMED_LEADERS: readonly HarkonnenNamedLeader[] = [
   'THUFIR_HAWAT',
   'CAPTAIN_ARAMSHAM',
   'GAIUS_HELEN_MOHIAM',
+  'EMPEROR_SHADDAM_IV',
 ] as const;
+
+export type AtreidesNamedLeader =
+  | 'PAUL_ATREIDES'
+  | 'LADY_JESSICA'
+  | 'GURNEY_HALLECK'
+  | 'REVEREND_MOTHER_JESSICA'
+  | 'ALIA'
+  | 'STILGAR'
+  | 'CHANI'
+  | 'PAUL_MUADDIB';
+
+export const ATREIDES_NAMED_LEADERS: readonly AtreidesNamedLeader[] = [
+  'PAUL_ATREIDES',
+  'LADY_JESSICA',
+  'GURNEY_HALLECK',
+  'REVEREND_MOTHER_JESSICA',
+  'ALIA',
+  'STILGAR',
+  'CHANI',
+  'PAUL_MUADDIB',
+] as const;
+
+export interface CombatStrip {
+  readonly hits: number;
+  readonly shields: number;
+}
+
+export type BotLeaderAvailability =
+  | 'READY'
+  | 'SPENT'
+  | 'IN_TANK'
+  | 'NOT_YET_IN_PLAY'
+  | 'REMOVED';
+
+export interface BotLeaderSpec {
+  readonly id: HarkonnenNamedLeader;
+  readonly name: string;
+  readonly faction: PlanningDeckSide;
+  readonly slot: ActionDieFace;
+  readonly entrySummaryPt: string;
+  readonly entrySupremacyStep?: number;
+  readonly replacesLeader?: HarkonnenNamedLeader;
+  readonly specialActionEn: string;
+  readonly specialActionPt: string;
+  readonly soloNotePt: string;
+  readonly combatStrip: CombatStrip;
+}
+
+export interface AtreidesLeaderSpec {
+  readonly id: AtreidesNamedLeader;
+  readonly name: string;
+  readonly faction: 'ATREIDES' | 'FREMEN';
+  readonly entrySummaryPt: string;
+  readonly combatStrip: CombatStrip;
+}
+
+export interface ImperiumBanSpec {
+  readonly faction: ImperiumFaction;
+  readonly cardNameEn: string;
+  readonly officialTextEn: string;
+  readonly soloEffectPt: string;
+  readonly mechanicalNotePt: string;
+}
+
+export type BotCardTag =
+  | 'DEPLOY'
+  | 'MOVE'
+  | 'ATTACK'
+  | 'SURPRISE'
+  | 'LEADER'
+  | 'VEHICLES'
+  | 'WORMSIGN'
+  | 'DRAW'
+  | 'PLAY_EXTRA'
+  | 'BG_TOKEN'
+  | 'SPECIAL';
+
+export interface BotPlanningCardSpec {
+  readonly id: string;
+  readonly deck: PlanningDeckSide;
+  readonly nameEn: string;
+  readonly copies: number;
+  readonly printedTextEn: string;
+  readonly summaryPt: string;
+  readonly soloStepsPt: readonly string[];
+  readonly tags: readonly BotCardTag[];
+  readonly chainsExtraCard?: boolean;
+  readonly grantsBgToken?: boolean;
+  readonly entersLeader?: HarkonnenNamedLeader;
+}
 
 /**
  * Regeneration Tank com 4 espaços (índice 0 = START HERE, 1 = 3>, 2 = 2>, 3 = 1>).
@@ -248,6 +340,10 @@ export interface GameSession {
   readonly targetSietchCard: TacticalCard | null;
   readonly destroyedSietches: readonly SietchId[];
   readonly hawatSchemingSetAside: boolean;
+  readonly hawatSchemingCount: number;
+  readonly spentLeaderCards: readonly HarkonnenNamedLeader[];
+  readonly emperorShaddamInPlay: boolean;
+  readonly feydEnteredEarly: boolean;
   readonly board: BoardState;
   readonly config: GameConfig;
 }

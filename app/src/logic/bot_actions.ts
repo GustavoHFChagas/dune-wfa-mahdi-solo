@@ -1,12 +1,16 @@
 import {
   EMPTY_LEGION_COMPOSITION,
-  STACKING_LIMIT,
   type AirZoneId,
   type BoardState,
   type BotAutonomousDecision,
   type DecisionArrow,
 } from '../models/board';
-import type { LegionComposition, SectorId, SietchId } from '../models/game';
+import type {
+  ImperiumFaction,
+  LegionComposition,
+  SectorId,
+  SietchId,
+} from '../models/game';
 import {
   ARRAKIS_AREAS,
   ARRAKIS_AREA_BY_ID,
@@ -19,6 +23,7 @@ import {
 } from './arrakis_map';
 import { planAirVehiclesPlacement, planHarvestersPlacement } from './bot_vehicles';
 import { calculateCombatPower, compareCombatPower } from './combat_power';
+import { getHarkonnenStackingLimit } from './imperium_bans';
 import {
   computeAreaDistance,
   findAvailableOrnithopterForArea,
@@ -29,12 +34,13 @@ import {
 function mergeLegionsWithStackingLimit(
   destination: LegionComposition | null,
   incoming: LegionComposition,
+  stackingLimit: number,
 ): {
   readonly mergedDest: LegionComposition;
   readonly leftoverOrigin: LegionComposition | null;
 } {
   const dest = destination ?? EMPTY_LEGION_COMPOSITION;
-  const freeSlots = Math.max(0, STACKING_LIMIT - countLegionUnits(dest));
+  const freeSlots = Math.max(0, stackingLimit - countLegionUnits(dest));
 
   // Move unidades de maior Combat Power individual primeiro (Sardaukar -> Elite -> Regular -> Tokens) + todos os Leaders
   const moveSardaukar = Math.min(incoming.specialEliteUnits, freeSlots);
@@ -100,7 +106,9 @@ export function decideLeadershipOrStrategyAction(
   dieFace: 'LEADERSHIP' | 'STRATEGY',
   targetSietchId: SietchId | null,
   destroyedSietches: readonly SietchId[],
+  activeBans: readonly ImperiumFaction[] = [],
 ): BotAutonomousDecision {
+  const effectiveStackingLimit = getHarkonnenStackingLimit(activeBans);
   const requireLeader = dieFace === 'LEADERSHIP';
   const eligibleOrigins = getEligibleHarkonnenAreaIds(board, requireLeader);
 
@@ -430,7 +438,7 @@ export function decideLeadershipOrStrategyAction(
         if (!nState || !hasAnyHarkonnenForces(nState)) return false;
         const nUnits = countLegionUnits(nState.harkonnenLegion);
         return (
-          nUnits < STACKING_LIMIT &&
+          nUnits < effectiveStackingLimit &&
           ARRAKIS_AREA_BY_ID[nId]?.neighbors.includes(effectiveTargetId)
         );
       });
@@ -444,6 +452,7 @@ export function decideLeadershipOrStrategyAction(
         workingBoard,
         destroyedSietches,
         !usedOrnithopterThisTurn,
+        effectiveStackingLimit,
       );
       if (!step) continue;
       destId = step.destinationId;
@@ -455,6 +464,7 @@ export function decideLeadershipOrStrategyAction(
     const { mergedDest, leftoverOrigin } = mergeLegionsWithStackingLimit(
       destState.harkonnenLegion,
       movingLegion,
+      effectiveStackingLimit,
     );
 
     // Se deixou um Settlement Harkonnen ativo sem tropas restantes, coloca 2 Harkonnen Deployment Tokens lá!
@@ -538,7 +548,9 @@ export function decideDeploymentAction(
   board: BoardState,
   targetSietchId: SietchId | null,
   destroyedSietches: readonly SietchId[],
+  activeBans: readonly ImperiumFaction[] = [],
 ): BotAutonomousDecision {
+  const effectiveStackingLimit = getHarkonnenStackingLimit(activeBans);
   const tsAreaId = targetSietchId
     ? SIETCH_AREA_ID_BY_SIETCH[targetSietchId]
     : 'wind-gap';
@@ -584,7 +596,7 @@ export function decideDeploymentAction(
     const prevState = nextAreas[settlement.id]!;
     const prevLegion = prevState.harkonnenLegion ?? EMPTY_LEGION_COMPOSITION;
     const currentUnits = countLegionUnits(prevLegion);
-    const freeSlots = Math.max(0, STACKING_LIMIT - currentUnits);
+    const freeSlots = Math.max(0, effectiveStackingLimit - currentUnits);
 
     if (freeSlots === 0 && leaderPlaced) continue;
     const addUnits = Math.min(unitsToPlace, freeSlots);
@@ -604,7 +616,7 @@ export function decideDeploymentAction(
     highlighted.push(settlement.id);
 
     reasons.push(
-      `Colocar ${addUnits} Regular Unit(s)${addLeader ? ' + 1 Leader' : ''} em ${settlement.name} (${currentUnits + addUnits}/${STACKING_LIMIT} SL).`,
+      `Colocar ${addUnits} Regular Unit(s)${addLeader ? ' + 1 Leader' : ''} em ${settlement.name} (${currentUnits + addUnits}/${effectiveStackingLimit} SL).`,
     );
   }
 
@@ -614,7 +626,7 @@ export function decideDeploymentAction(
     summary:
       highlighted.length > 0
         ? `Reforços posicionados em: ${highlighted.map((id) => ARRAKIS_AREA_BY_ID[id]?.name ?? id).join(', ')}.`
-        : 'Todos os Settlements estão no Stacking Limit (6).',
+        : `Todos os Settlements estão no Stacking Limit (${effectiveStackingLimit}).`,
     reasons,
     highlightedAreaIds: highlighted,
     highlightedAirZoneIds: [],

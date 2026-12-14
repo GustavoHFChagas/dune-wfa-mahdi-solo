@@ -24,7 +24,10 @@ import {
   SECTOR_LABELS,
   SIETCH_LABELS,
 } from '../../../adapters/labels_adapter';
-import type { DerivedRoundStats } from '../../../controllers/game_controller';
+import type {
+  DerivedRoundStats,
+  GameController,
+} from '../../../controllers/game_controller';
 import {
   IMPERIUM_FACTIONS,
   ROUND_PHASE_ORDER,
@@ -38,6 +41,7 @@ import {
 } from '../../../models/game';
 
 interface RoundTabProps {
+  readonly controller: GameController;
   readonly session: GameSession;
   readonly stats: DerivedRoundStats;
   readonly onSetPhase: (phase: RoundPhase) => void;
@@ -66,6 +70,7 @@ const ALL_SIETCHES: readonly SietchId[] = [
 ];
 
 export function RoundTab({
+  controller,
   session,
   stats,
   onSetPhase,
@@ -441,10 +446,21 @@ export function RoundTab({
 
         {/* Imperium Bans */}
         <div className="space-y-2 pt-1">
-          <p className="text-xs font-semibold text-stone-300 flex items-center gap-1.5">
-            <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
-            Imperium Bans Ativos
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-stone-300 flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+              Imperium Bans Ativos
+            </p>
+            <span
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-bold dune-tech ${
+                controller.getHarkonnenStackingLimit(session) < 6
+                  ? 'border-red-600/80 bg-red-950/70 text-red-200'
+                  : 'border-stone-700 bg-stone-900 text-stone-300'
+              }`}
+            >
+              Stacking Limit Bot: {controller.getHarkonnenStackingLimit(session)} Units
+            </span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {IMPERIUM_FACTIONS.map((faction) => {
               const active = session.activeBans.includes(faction);
@@ -465,15 +481,26 @@ export function RoundTab({
               );
             })}
           </div>
-          {session.activeBans.map((ban) => (
-            <p
-              key={ban}
-              className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200"
-            >
-              <strong>{IMPERIUM_FACTION_LABELS[ban].name} Ban:</strong>{' '}
-              {IMPERIUM_FACTION_LABELS[ban].banSummary}
-            </p>
-          ))}
+          {session.activeBans.map((ban) => {
+            const spec = controller.getImperiumBanSpec(ban);
+            return (
+              <div
+                key={ban}
+                className="rounded-xl border border-red-800/70 bg-gradient-to-r from-red-950/60 to-stone-950/90 px-3.5 py-2.5 space-y-1 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <strong className="text-red-200 dune-title">
+                    {IMPERIUM_FACTION_LABELS[ban].name} · {spec.cardNameEn}
+                  </strong>
+                  <span className="text-[10px] italic text-red-300/80">
+                    &ldquo;{spec.officialTextEn}&rdquo;
+                  </span>
+                </div>
+                <p className="text-red-100 leading-relaxed">{spec.soloEffectPt}</p>
+                <p className="text-[11px] text-amber-300/90">{spec.mechanicalNotePt}</p>
+              </div>
+            );
+          })}
         </div>
         </div>
       </section>

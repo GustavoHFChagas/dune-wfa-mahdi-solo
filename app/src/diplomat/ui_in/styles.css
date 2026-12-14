@@ -31,9 +31,13 @@
 }
 
 .dune-title {
-  letter-spacing: 0.14em;
+  font-family: 'Marcellus', Georgia, serif;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-variant-caps: small-caps;
+}
+
+.dune-tech {
+  font-family: 'Rajdhani', system-ui, -apple-system, sans-serif;
 }
 
 .mini-shadow {

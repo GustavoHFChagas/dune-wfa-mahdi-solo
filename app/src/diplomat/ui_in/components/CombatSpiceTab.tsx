@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, MapPin, Shield, Swords, X } from 'lucide-react';
+import { ArrowRight, Check, MapPin, Shield, Sparkles, Swords, X } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
 import type {
   ActiveCombatContext,
   CombatOutcomeInput,
 } from '../../../models/board';
-import type { GameSession, LegionComposition } from '../../../models/game';
+import type {
+  AtreidesNamedLeader,
+  GameSession,
+  HarkonnenNamedLeader,
+  LegionComposition,
+} from '../../../models/game';
 import {
   ART_ASSETS,
+  ATREIDES_LEADER_MINI_ASSETS,
+  LEADER_MINI_ASSETS,
   MiniThumb,
   UNIT_MINI_ASSETS,
   VEHICLE_MINI_ASSETS,
@@ -98,6 +105,14 @@ export function CombatSpiceTab({
     activeCombat ? activeCombat.defendingHarkonnenSettlementRank : 0,
   );
   const [incomingHits, setIncomingHits] = useState<number>(2);
+  const [selectedHarkLeaders, setSelectedHarkLeaders] = useState<
+    readonly HarkonnenNamedLeader[]
+  >([]);
+  const [selectedAtrLeaders, setSelectedAtrLeaders] = useState<
+    readonly AtreidesNamedLeader[]
+  >([]);
+  const [harkSpecialRolls, setHarkSpecialRolls] = useState<number>(1);
+  const [atrSpecialRolls, setAtrSpecialRolls] = useState<number>(1);
 
   useEffect(() => {
     if (!activeCombat) return;
@@ -144,6 +159,36 @@ export function CombatSpiceTab({
 
   const collectedSpice = desertHarvesters * 1 + deepDesertHarvesters * 2;
   const spicePlan = controller.previewSpiceHarvest(session, collectedSpice);
+
+  const botLeadersCatalog = controller.getBotLeaders();
+  const atrLeadersCatalog = controller.getAtreidesLeaders();
+
+  const harkSpecialResult = controller.calculateSpecialCombatConversion(
+    harkSpecialRolls,
+    botLeadersCatalog
+      .filter((l) => selectedHarkLeaders.includes(l.id))
+      .map((l) => l.combatStrip),
+    harkonnen.genericLeaders,
+  );
+  const atrSpecialResult = controller.calculateSpecialCombatConversion(
+    atrSpecialRolls,
+    atrLeadersCatalog
+      .filter((l) => selectedAtrLeaders.includes(l.id))
+      .map((l) => l.combatStrip),
+    atreides.genericLeaders,
+  );
+
+  function toggleHarkLeader(id: HarkonnenNamedLeader) {
+    setSelectedHarkLeaders((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function toggleAtrLeader(id: AtreidesNamedLeader) {
+    setSelectedAtrLeaders((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   function updateHarkonnen<K extends keyof LegionComposition>(
     key: K,
@@ -380,6 +425,155 @@ export function CombatSpiceTab({
               Descontar {reinforcementPlan.cardsToDiscard} carta(s) do Reinforcements Deck
             </button>
           )}
+        </div>
+
+        {/* Conversor de Especiais (*) via Combat Strips de Named Leaders */}
+        <div className="rounded-xl border border-amber-800/40 bg-stone-950/85 p-3 space-y-3">
+          <div className="flex items-center gap-2 text-amber-300">
+            <Sparkles className="h-4 w-4" />
+            <span className="text-xs font-semibold dune-title">
+              Conversor de Dados Especiais (*) · Combat Strips dos Líderes
+            </span>
+          </div>
+          <p className="text-[11px] text-stone-400">
+            Cada Leader na batalha converte 1 resultado Especial (*) no seu Combat Strip (Bashar/Naib genérico = 1 Hit).
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Harkonnen / Corrino Strips */}
+            <div className="rounded-xl border border-red-900/50 bg-red-950/20 p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase text-red-300">
+                  Harkonnen · Especiais (*)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setHarkSpecialRolls((n) => Math.max(0, n - 1))}
+                    className="h-6 w-6 rounded bg-stone-800 text-xs font-bold"
+                  >
+                    -
+                  </button>
+                  <span className="w-5 text-center text-xs font-bold text-amber-200 dune-tech">
+                    {harkSpecialRolls}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHarkSpecialRolls((n) => Math.min(6, n + 1))}
+                    className="h-6 w-6 rounded bg-stone-800 text-xs font-bold"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {botLeadersCatalog.map((leader) => {
+                  const selected = selectedHarkLeaders.includes(leader.id);
+                  return (
+                    <button
+                      key={leader.id}
+                      type="button"
+                      onClick={() => toggleHarkLeader(leader.id)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-semibold transition ${
+                        selected
+                          ? 'border-red-500 bg-red-950/80 text-red-100'
+                          : 'border-stone-800 bg-stone-950/80 text-stone-400 hover:text-stone-200'
+                      }`}
+                    >
+                      <MiniThumb
+                        src={LEADER_MINI_ASSETS[leader.id]}
+                        alt={leader.name}
+                        size="xs"
+                      />
+                      <span>{leader.name.split(' ')[0]}</span>
+                      <span className="text-amber-300 dune-tech">
+                        {leader.combatStrip.hits}H/{leader.combatStrip.shields}S
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-stone-200 dune-tech">
+                Conversão ({harkSpecialResult.conversionsUsed} líder(es)):{' '}
+                <strong className="text-red-300">
+                  +{harkSpecialResult.hits} Hit(s)
+                </strong>{' '}
+                ·{' '}
+                <strong className="text-sky-300">
+                  +{harkSpecialResult.shields} Shield(s)
+                </strong>
+              </p>
+            </div>
+
+            {/* Atreides / Fremen Strips */}
+            <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase text-emerald-300">
+                  Atreides · Especiais (*)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAtrSpecialRolls((n) => Math.max(0, n - 1))}
+                    className="h-6 w-6 rounded bg-stone-800 text-xs font-bold"
+                  >
+                    -
+                  </button>
+                  <span className="w-5 text-center text-xs font-bold text-amber-200 dune-tech">
+                    {atrSpecialRolls}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAtrSpecialRolls((n) => Math.min(6, n + 1))}
+                    className="h-6 w-6 rounded bg-stone-800 text-xs font-bold"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {atrLeadersCatalog.map((leader) => {
+                  const selected = selectedAtrLeaders.includes(leader.id);
+                  return (
+                    <button
+                      key={leader.id}
+                      type="button"
+                      onClick={() => toggleAtrLeader(leader.id)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-semibold transition ${
+                        selected
+                          ? 'border-emerald-500 bg-emerald-950/80 text-emerald-100'
+                          : 'border-stone-800 bg-stone-950/80 text-stone-400 hover:text-stone-200'
+                      }`}
+                    >
+                      <MiniThumb
+                        src={ATREIDES_LEADER_MINI_ASSETS[leader.id]}
+                        alt={leader.name}
+                        size="xs"
+                      />
+                      <span>{leader.name.replace('Reverend Mother ', 'Rev. ')}</span>
+                      <span className="text-amber-300 dune-tech">
+                        {leader.combatStrip.hits}H/{leader.combatStrip.shields}S
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-stone-200 dune-tech">
+                Conversão ({atrSpecialResult.conversionsUsed} líder(es)):{' '}
+                <strong className="text-emerald-300">
+                  +{atrSpecialResult.hits} Hit(s)
+                </strong>{' '}
+                ·{' '}
+                <strong className="text-sky-300">
+                  +{atrSpecialResult.shields} Shield(s)
+                </strong>
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Simulador e Aplicador de Baixas Harkonnen */}

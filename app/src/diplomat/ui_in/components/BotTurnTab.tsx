@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { LEADER_MINI_ASSETS, MiniThumb } from './DuneAssets';
 import { ActionDieFaceIcon } from './DuneIcons';
+import { BotCardsCatalogPanel } from './BotCardsCatalogPanel';
+import { BotLeadersDashboard } from './BotLeadersDashboard';
 import {
   ACTION_DIE_LABELS,
   LEADER_LABELS,
@@ -44,7 +46,10 @@ interface BotTurnTabProps {
   readonly onInjureLeader: (leader: HarkonnenNamedLeader) => void;
   readonly onAdjustReinforcements: (delta: number) => void;
   readonly onRecordDiscard: (side: PlanningDeckSide) => void;
-  readonly onToggleHawatScheming: () => void;
+  readonly onSetHawatCount: (count: number) => void;
+  readonly onToggleSpentLeader: (leader: HarkonnenNamedLeader) => void;
+  readonly onToggleShaddam: () => void;
+  readonly onToggleFeydEarly: () => void;
   readonly onOpenMapForDie: (face: ActionDieFace) => void;
 }
 
@@ -62,12 +67,19 @@ export function BotTurnTab({
   onInjureLeader,
   onAdjustReinforcements,
   onRecordDiscard,
-  onToggleHawatScheming,
+  onSetHawatCount,
+  onToggleSpentLeader,
+  onToggleShaddam,
+  onToggleFeydEarly,
   onOpenMapForDie,
 }: BotTurnTabProps) {
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
   const [selectedLeader, setSelectedLeader] =
     useState<HarkonnenNamedLeader>('BEAST_RABBAN');
+
+  const readyLeadersForLastDie = session.lastRolledDie
+    ? controller.getReadyBotLeadersForDie(session.lastRolledDie, session)
+    : [];
 
   async function handleManualFace(face: ActionDieFace) {
     const accepted = await onRecordManualDie(face);
@@ -152,6 +164,41 @@ export function BotTurnTab({
           </div>
         )}
 
+        {/* Alerta Prioritário de Named Leader Pronto para o Dado Rolado (Mahdi p. 39) */}
+        {readyLeadersForLastDie.length > 0 && (
+          <div className="space-y-2">
+            {readyLeadersForLastDie.map((leader) => (
+              <div
+                key={leader.id}
+                className="rounded-xl border border-amber-400/80 bg-gradient-to-r from-red-950/80 via-amber-950/50 to-stone-950 p-3 flex items-start gap-3"
+              >
+                <MiniThumb
+                  src={LEADER_MINI_ASSETS[leader.id]}
+                  alt={leader.name}
+                  size="md"
+                />
+                <div className="flex-1 min-w-0 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    Prioridade Mahdi (p. 39) · Especial de {leader.name} disponível!
+                  </p>
+                  <p className="text-xs text-amber-50 leading-relaxed">
+                    {leader.specialActionPt}
+                  </p>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onToggleSpentLeader(leader.id)}
+                      className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-stone-950 hover:bg-amber-400"
+                    >
+                      Ativar Especial &amp; Gastar Carta de {leader.name}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {session.recentlyExitedLeaders.length > 0 && (
           <div className="rounded-xl border border-emerald-600/60 bg-emerald-950/50 p-3 text-xs text-emerald-200">
             <strong>Saiu do Regeneration Tank!</strong>{' '}
@@ -203,6 +250,30 @@ export function BotTurnTab({
           </div>
         </div>
       </section>
+
+      {/* Resolvedor de Cartas do Bot (36 Planning Cards) */}
+      <BotCardsCatalogPanel
+        controller={controller}
+        session={session}
+        onRecordDiscard={onRecordDiscard}
+        onBeneGesseritGain={onBeneGesseritGain}
+        onIncrementHawatScheming={() =>
+          onSetHawatCount(session.hawatSchemingCount + 1)
+        }
+        onActivateShaddam={onToggleShaddam}
+        onActivateFeyd={onToggleFeydEarly}
+      />
+
+      {/* Dashboard de Named Leaders do Bot (7 Líderes + Combat Strips) */}
+      <BotLeadersDashboard
+        controller={controller}
+        session={session}
+        onToggleSpentLeader={onToggleSpentLeader}
+        onInjureLeader={onInjureLeader}
+        onToggleShaddam={onToggleShaddam}
+        onToggleFeydEarly={onToggleFeydEarly}
+        onSetHawatCount={onSetHawatCount}
+      />
 
       {/* Wizard Mahdi */}
       <WizardPanel
@@ -358,15 +429,37 @@ export function BotTurnTab({
             </div>
           </div>
 
-          <label className="flex items-center justify-between rounded-xl border border-stone-800 bg-stone-950/80 px-3 py-2.5 text-xs text-stone-300 cursor-pointer">
-            <span>Hawat&apos;s Scheming (1ª carta separada ao lado)</span>
-            <input
-              type="checkbox"
-              checked={session.hawatSchemingSetAside}
-              onChange={onToggleHawatScheming}
-              className="h-4 w-4 accent-amber-500"
-            />
-          </label>
+          <div className="flex items-center justify-between rounded-xl border border-stone-800 bg-stone-950/80 px-3 py-2.5 text-xs text-stone-300">
+            <div>
+              <p className="font-semibold text-amber-100">
+                Hawat&apos;s Scheming separadas
+              </p>
+              <p className="text-[11px] text-stone-400">
+                {session.hawatSchemingCount >= 2
+                  ? 'Thufir removido → Gaius Helen Mohiam em jogo!'
+                  : 'Com 2+ cartas, Mohiam substitui Thufir Hawat'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onSetHawatCount(session.hawatSchemingCount - 1)}
+                className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 font-bold text-stone-100"
+              >
+                -
+              </button>
+              <span className="w-8 text-center text-sm font-bold text-amber-300 dune-tech">
+                {session.hawatSchemingCount}/3
+              </span>
+              <button
+                type="button"
+                onClick={() => onSetHawatCount(session.hawatSchemingCount + 1)}
+                className="h-8 w-8 rounded-lg border border-stone-700 bg-stone-800 font-bold text-stone-100"
+              >
+                +
+              </button>
+            </div>
+          </div>
         </section>
       </div>
     </div>
