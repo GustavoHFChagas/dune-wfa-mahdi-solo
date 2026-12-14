@@ -6,6 +6,7 @@ import {
 } from '../models/board';
 import type { GameSession, LegionComposition } from '../models/game';
 import { ARRAKIS_AREA_BY_ID, countLegionUnits } from './arrakis_map';
+import { applyAtreidesSupremacyMilestones } from './atreides_prescience';
 import { drawValidTargetSietch } from './tactical_deck';
 
 function normalizeSurvivingLegion(
@@ -223,6 +224,7 @@ export function applyCombatOutcomeToSession(
   return {
     ...session,
     supremacy: nextSupremacy,
+    atreides: applyAtreidesSupremacyMilestones(session.atreides, nextSupremacy),
     destroyedSietches: nextDestroyedSietches,
     targetSietchCard: nextTargetSietchCard,
     tacticalDeck: nextTacticalDeck,

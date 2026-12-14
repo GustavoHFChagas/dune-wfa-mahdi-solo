@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Swords,
 } from 'lucide-react';
+import { AtreidesPresciencePanel } from './AtreidesPresciencePanel';
 import {
   ART_ASSETS,
   MiniThumb,
@@ -35,6 +36,8 @@ import {
   type GameSession,
   type ImperiumFaction,
   type ImperiumStep,
+  type PrescienceId,
+  type PrescienceTriple,
   type RoundPhase,
   type SietchId,
   type WizardFlowId,
@@ -56,6 +59,19 @@ interface RoundTabProps {
   readonly onOpenBotTurn: () => void;
   readonly onOpenMapAction: (mode: 'NONE' | 'HARVESTERS' | 'AIR') => void;
   readonly onOpenSpiceOptimizer: () => void;
+  readonly onAdjustPrescience: (
+    key: keyof PrescienceTriple,
+    delta: number,
+  ) => void;
+  readonly onSetSecretGoal: (
+    key: keyof PrescienceTriple,
+    goal: number,
+  ) => void;
+  readonly onAddRevealedPrescience: (cardId: PrescienceId) => void;
+  readonly onRemoveRevealedPrescience: (cardId: PrescienceId) => void;
+  readonly onClaimPrescience: (cardId: PrescienceId) => void;
+  readonly onSlotAtreidesBg: () => void;
+  readonly onAdjustAtreidesDice: (delta: number) => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -85,6 +101,13 @@ export function RoundTab({
   onOpenBotTurn,
   onOpenMapAction,
   onOpenSpiceOptimizer,
+  onAdjustPrescience,
+  onSetSecretGoal,
+  onAddRevealedPrescience,
+  onRemoveRevealedPrescience,
+  onClaimPrescience,
+  onSlotAtreidesBg,
+  onAdjustAtreidesDice,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -504,6 +527,19 @@ export function RoundTab({
         </div>
         </div>
       </section>
+
+      {/* Painel do Jogador Atreides: Prescience, Secret Objective, BG Tokens & Desert Power */}
+      <AtreidesPresciencePanel
+        controller={controller}
+        session={session}
+        onAdjustPrescience={onAdjustPrescience}
+        onSetSecretGoal={onSetSecretGoal}
+        onAddRevealedPrescience={onAddRevealedPrescience}
+        onRemoveRevealedPrescience={onRemoveRevealedPrescience}
+        onClaimPrescience={onClaimPrescience}
+        onSlotBgToken={onSlotAtreidesBg}
+        onAdjustAtreidesDice={onAdjustAtreidesDice}
+      />
     </div>
   );
 }

@@ -11,6 +11,11 @@ import {
   type SietchId,
 } from '../models/game';
 import { createInitialBoardState } from './arrakis_map';
+import {
+  applyAtreidesSupremacyMilestones,
+  createInitialAtreidesState,
+  resolveRoundEndAtreides,
+} from './atreides_prescience';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
   drawRoundTacticalCards,
@@ -62,9 +67,11 @@ export function createInitialGameSession(
     hawatSchemingCount: 0,
     emperorShaddamInPlay: false,
     feydEnteredEarly: false,
+    atreides: createInitialAtreidesState(),
     board: createInitialBoardState(),
     config: {
       combatEndRule: 'OFFICIAL_HALF',
+      soundEnabled: true,
     },
   };
 }
@@ -235,12 +242,14 @@ export function applySpiceHarvestToSession(
       area.hasHarvester ? { ...area, hasHarvester: false } : area,
     ]),
   );
+  const nextSupremacy = Math.min(10, session.supremacy + plan.supremacyGained);
   return {
     ...session,
     imperiumLevels: plan.newLevels,
     activeBans: plan.activeBans,
     spiceReserve: plan.newSpiceReserve,
-    supremacy: Math.min(10, session.supremacy + plan.supremacyGained),
+    supremacy: nextSupremacy,
+    atreides: applyAtreidesSupremacyMilestones(session.atreides, nextSupremacy),
     board: {
       ...session.board,
       areas: clearedHarvestersAreas,
@@ -260,11 +269,16 @@ export function finishRoundAndStartNext(
   session: GameSession,
   nextInt: (maxExclusive: number) => number,
 ): GameSession {
+  const nextSupremacy = Math.min(10, session.supremacy + 1);
   return {
     ...session,
     round: session.round + 1,
     phase: 'ROUND_START',
-    supremacy: Math.min(10, session.supremacy + 1),
+    supremacy: nextSupremacy,
+    atreides: applyAtreidesSupremacyMilestones(
+      resolveRoundEndAtreides(session.atreides),
+      nextSupremacy,
+    ),
     unlockedBonusDice: 0,
     spentDice: [],
     spentLeaderCards: [],

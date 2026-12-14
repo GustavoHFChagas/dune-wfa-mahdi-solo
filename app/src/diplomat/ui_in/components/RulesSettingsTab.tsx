@@ -8,6 +8,7 @@ interface RulesSettingsTabProps {
   readonly controller: GameController;
   readonly session: GameSession;
   readonly onSetCombatEndRule: (rule: GameConfig['combatEndRule']) => void;
+  readonly onSetSoundEnabled: (enabled: boolean) => void;
   readonly onResetSession: () => void;
   readonly onImportSessionJson: (raw: string) => Promise<boolean>;
 }
@@ -18,6 +19,7 @@ export function RulesSettingsTab({
   controller,
   session,
   onSetCombatEndRule,
+  onSetSoundEnabled,
   onResetSession,
   onImportSessionJson,
 }: RulesSettingsTabProps) {
@@ -177,6 +179,23 @@ export function RulesSettingsTab({
             </button>
           </div>
         </div>
+
+        <label className="flex items-center justify-between rounded-xl border border-stone-800 bg-stone-950/80 px-3.5 py-3 text-xs text-stone-200 cursor-pointer">
+          <div>
+            <p className="font-semibold text-amber-100">
+              Feedback Sonoro Sutil (WebAudio Offline)
+            </p>
+            <p className="text-[11px] text-stone-400">
+              Toca um toque discreto ao rolar dados, aplicar jogadas, reivindicar Prescience ou vencer.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={session.config.soundEnabled}
+            onChange={(e) => onSetSoundEnabled(e.target.checked)}
+            className="h-4 w-4 accent-amber-500"
+          />
+        </label>
 
         {/* Export / Import JSON */}
         <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 space-y-2">

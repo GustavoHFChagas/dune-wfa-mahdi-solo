@@ -10,6 +10,7 @@ import '@fontsource/rajdhani/latin-ext-600.css';
 import '@fontsource/rajdhani/latin-ext-700.css';
 import { createGameController } from './controllers/game_controller';
 import { createBrowserRng } from './diplomat/rng_out';
+import { createBrowserSoundPort } from './diplomat/sound_out';
 import { createIndexedDbStorage } from './diplomat/storage_out';
 import { createBrowserWakeLock } from './diplomat/wake_lock_out';
 import { App } from './diplomat/ui_in/App';
@@ -18,7 +19,8 @@ import './diplomat/ui_in/styles.css';
 const storage = createIndexedDbStorage();
 const rng = createBrowserRng();
 const wakeLock = createBrowserWakeLock();
-const controller = createGameController(storage, rng, wakeLock);
+const sound = createBrowserSoundPort();
+const controller = createGameController(storage, rng, wakeLock, sound);
 
 const rootElement = document.getElementById('root');
 if (rootElement) {

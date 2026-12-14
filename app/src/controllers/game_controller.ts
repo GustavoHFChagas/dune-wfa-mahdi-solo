@@ -3,6 +3,11 @@ import {
   trySessionWireToModel,
 } from '../adapters/game_adapter';
 import type { RngPort } from '../diplomat/rng_out';
+import {
+  createNoopSoundPort,
+  type SoundCue,
+  type SoundPort,
+} from '../diplomat/sound_out';
 import type { StoragePort } from '../diplomat/storage_out';
 import {
   createNoopWakeLock,
@@ -14,6 +19,22 @@ import {
   ARRAKIS_IMPASSABLE_BORDERS,
   createInitialBoardState,
 } from '../logic/arrakis_map';
+import {
+  PRESCIENCE_CARDS,
+  addRevealedPrescienceCard,
+  adjustAtreidesDiceUsed,
+  adjustPrescienceMarker,
+  applyAtreidesSupremacyMilestones,
+  canUseDesertPower,
+  claimPrescienceCard,
+  evaluatePrescienceRequirement,
+  getAtreidesDicePool,
+  getAtreidesRemainingDice,
+  hasAtreidesSecretObjectiveVictory,
+  removeRevealedPrescienceCard,
+  setSecretObjectiveGoal,
+  slotAtreidesBgToken,
+} from '../logic/atreides_prescience';
 import {
   decideDeploymentAction,
   decideHouseAction,
@@ -117,6 +138,10 @@ import type {
   ImperiumStep,
   LegionComposition,
   PlanningDeckSide,
+  PrescienceCardSpec,
+  PrescienceEvaluation,
+  PrescienceId,
+  PrescienceTriple,
   RoundPhase,
   SietchId,
   SpiceHarvestPlan,
@@ -191,6 +216,45 @@ export interface GameController {
     session: GameSession,
     rule: GameConfig['combatEndRule'],
   ): Promise<GameSession>;
+  setSoundEnabled(session: GameSession, enabled: boolean): Promise<GameSession>;
+
+  // Lado Atreides — Prescience, Secret Objective, BG Tokens & Desert Power
+  adjustPrescience(
+    session: GameSession,
+    key: keyof PrescienceTriple,
+    delta: number,
+  ): Promise<GameSession>;
+  setSecretObjectiveGoal(
+    session: GameSession,
+    key: keyof PrescienceTriple,
+    goal: number,
+  ): Promise<GameSession>;
+  addRevealedPrescience(
+    session: GameSession,
+    cardId: PrescienceId,
+  ): Promise<GameSession>;
+  removeRevealedPrescience(
+    session: GameSession,
+    cardId: PrescienceId,
+  ): Promise<GameSession>;
+  claimPrescience(
+    session: GameSession,
+    cardId: PrescienceId,
+  ): Promise<GameSession>;
+  slotAtreidesBg(session: GameSession): Promise<GameSession>;
+  adjustAtreidesDiceUsed(
+    session: GameSession,
+    delta: number,
+  ): Promise<GameSession>;
+  getPrescienceCatalog(): readonly PrescienceCardSpec[];
+  evaluatePrescienceCard(
+    cardId: PrescienceId,
+    session: GameSession,
+  ): PrescienceEvaluation;
+  getAtreidesDicePool(session: GameSession): number;
+  getAtreidesRemainingDice(session: GameSession): number;
+  canAtreidesUseDesertPower(session: GameSession): boolean;
+  hasAtreidesVictory(session: GameSession): boolean;
 
   // Spice Harvesting
   previewSpiceHarvest(
@@ -311,8 +375,15 @@ export function createGameController(
   storage: StoragePort,
   rng: RngPort,
   wakeLock: WakeLockPort = createNoopWakeLock(),
+  sound: SoundPort = createNoopSoundPort(),
 ): GameController {
   const nextInt = (maxExclusive: number) => rng.nextInt(maxExclusive);
+
+  function playCue(session: GameSession, cue: SoundCue) {
+    if (session.config.soundEnabled) {
+      sound.play(cue);
+    }
+  }
 
   async function persist(session: GameSession): Promise<GameSession> {
     await storage.saveSession(sessionModelToWire(session));
@@ -354,12 +425,25 @@ export function createGameController(
     },
 
     finishRound(session) {
-      return persist(finishRoundAndStartNext(session, nextInt));
+      const next = finishRoundAndStartNext(session, nextInt);
+      playCue(next, next.supremacy >= 10 ? 'win' : 'apply');
+      return persist(next);
     },
 
     adjustSupremacy(session, delta) {
       const nextSupremacy = Math.max(0, Math.min(10, session.supremacy + delta));
-      return persist({ ...session, supremacy: nextSupremacy });
+      const next: GameSession = {
+        ...session,
+        supremacy: nextSupremacy,
+        atreides: applyAtreidesSupremacyMilestones(
+          session.atreides,
+          nextSupremacy,
+        ),
+      };
+      if (nextSupremacy >= 10 && session.supremacy < 10) {
+        playCue(next, 'win');
+      }
+      return persist(next);
     },
 
     toggleSpiceReserve(session) {
@@ -380,7 +464,9 @@ export function createGameController(
     },
 
     rollHarkonnenDie(session) {
-      return persist(rollAndRecordHarkonnenDie(session, nextInt));
+      const next = rollAndRecordHarkonnenDie(session, nextInt);
+      playCue(next, 'dice');
+      return persist(next);
     },
 
     async recordManualDie(session, face) {
@@ -435,6 +521,97 @@ export function createGameController(
       });
     },
 
+    setSoundEnabled(session, enabled) {
+      const next: GameSession = {
+        ...session,
+        config: { ...session.config, soundEnabled: enabled },
+      };
+      if (enabled) {
+        sound.play('apply');
+      }
+      return persist(next);
+    },
+
+    adjustPrescience(session, key, delta) {
+      const nextAtreides = adjustPrescienceMarker(session.atreides, key, delta);
+      const next: GameSession = { ...session, atreides: nextAtreides };
+      if (
+        hasAtreidesSecretObjectiveVictory(nextAtreides) &&
+        !hasAtreidesSecretObjectiveVictory(session.atreides)
+      ) {
+        playCue(next, 'win');
+      }
+      return persist(next);
+    },
+
+    setSecretObjectiveGoal(session, key, goal) {
+      const nextAtreides = setSecretObjectiveGoal(session.atreides, key, goal);
+      const next: GameSession = { ...session, atreides: nextAtreides };
+      if (
+        hasAtreidesSecretObjectiveVictory(nextAtreides) &&
+        !hasAtreidesSecretObjectiveVictory(session.atreides)
+      ) {
+        playCue(next, 'win');
+      }
+      return persist(next);
+    },
+
+    addRevealedPrescience(session, cardId) {
+      return persist({
+        ...session,
+        atreides: addRevealedPrescienceCard(session.atreides, cardId),
+      });
+    },
+
+    removeRevealedPrescience(session, cardId) {
+      return persist({
+        ...session,
+        atreides: removeRevealedPrescienceCard(session.atreides, cardId),
+      });
+    },
+
+    claimPrescience(session, cardId) {
+      const nextAtreides = claimPrescienceCard(session.atreides, cardId);
+      const next: GameSession = { ...session, atreides: nextAtreides };
+      playCue(
+        next,
+        hasAtreidesSecretObjectiveVictory(nextAtreides) ? 'win' : 'claim',
+      );
+      return persist(next);
+    },
+
+    slotAtreidesBg(session) {
+      const nextAtreides = slotAtreidesBgToken(session.atreides);
+      const next: GameSession = { ...session, atreides: nextAtreides };
+      if (nextAtreides !== session.atreides) {
+        playCue(next, 'apply');
+      }
+      return persist(next);
+    },
+
+    adjustAtreidesDiceUsed(session, delta) {
+      return persist({
+        ...session,
+        atreides: adjustAtreidesDiceUsed(session.atreides, delta),
+      });
+    },
+
+    getPrescienceCatalog: () => PRESCIENCE_CARDS,
+    evaluatePrescienceCard: evaluatePrescienceRequirement,
+    getAtreidesDicePool: (session) => getAtreidesDicePool(session.atreides),
+    getAtreidesRemainingDice: (session) =>
+      getAtreidesRemainingDice(session.atreides),
+    canAtreidesUseDesertPower(session) {
+      const { availableDice } = getHarkonnenRoundDiceBudget(
+        session.imperiumLevels,
+        session.unlockedBonusDice,
+      );
+      const harkRemaining = Math.max(0, availableDice - session.spentDice.length);
+      return canUseDesertPower(session.atreides, harkRemaining);
+    },
+    hasAtreidesVictory: (session) =>
+      hasAtreidesSecretObjectiveVictory(session.atreides),
+
     previewSpiceHarvest(session, collectedSpice) {
       return calculateSpiceHarvestPlan(
         collectedSpice,
@@ -479,6 +656,7 @@ export function createGameController(
     },
 
     applyBoardState(session, nextBoard) {
+      playCue(session, 'apply');
       return persist({
         ...session,
         board: nextBoard,

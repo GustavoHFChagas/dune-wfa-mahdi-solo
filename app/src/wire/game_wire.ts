@@ -70,6 +70,43 @@ export const namedLeaderWireSchema = z.enum([
 
 export const planningDeckSideWireSchema = z.enum(['HARKONNEN', 'CORRINO']);
 
+export const prescienceIdWireSchema = z.enum([
+  'fremen_call_mahdi',
+  'paul_drinks_water',
+  'tahaddi_challenge',
+  'stunted_worms',
+  'ya_hya_chouhada',
+  'mudir_sandride',
+  'lisan_al_gaib',
+  'jessica_trains_paul',
+  'young_men_razzia',
+  'hidden_wind_traps',
+  'desert_war',
+  'families_flee',
+  'dew_collectors',
+  'bloody_swords',
+  'water_discipline',
+  'new_sayyadina',
+]);
+
+export const prescienceTripleWireSchema = z.object({
+  kwisatzHaderach: z.number().int().min(0).max(10),
+  sandDwellers: z.number().int().min(0).max(10),
+  jihad: z.number().int().min(0).max(10),
+});
+
+export const atreidesStateWireSchema = z.object({
+  prescience: prescienceTripleWireSchema,
+  secretObjective: prescienceTripleWireSchema,
+  revealedPrescience: z.array(prescienceIdWireSchema),
+  claimedPrescienceThisRound: z.array(prescienceIdWireSchema),
+  bgTokensHeld: z.number().int().min(0).max(5),
+  bgTokensReserve: z.number().int().min(0).max(5),
+  bgTokenSlotted: z.boolean(),
+  atreidesDiceUsed: z.number().int().min(0).max(5),
+  awardedBgMilestones: z.array(z.union([z.literal(4), z.literal(7)])),
+});
+
 export const legionCompositionWireSchema = z.object({
   regularUnits: z.number().int().min(0),
   eliteUnits: z.number().int().min(0),
@@ -113,6 +150,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(3),
     z.literal(4),
     z.literal(5),
+    z.literal(6),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -148,9 +186,11 @@ export const gameSessionWireSchema = z.object({
   spentLeaderCards: z.array(namedLeaderWireSchema).optional(),
   emperorShaddamInPlay: z.boolean().optional(),
   feydEnteredEarly: z.boolean().optional(),
+  atreides: atreidesStateWireSchema.optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),
+    soundEnabled: z.boolean().optional(),
   }),
 });
 

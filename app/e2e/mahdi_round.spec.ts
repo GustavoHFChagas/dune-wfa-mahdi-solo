@@ -176,4 +176,37 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('revela e reivindica carta de Prescience, aloca BG Token e detecta vitória pelo Secret Objective', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Definir meta secreta (KH=1, SD=2, JH=0) e revelar/reivindicar Stunted Worms (+1 KH, +2 SD)
+    await page.getByLabel('Meta secreta Kwisatz Haderach').fill('1');
+    await page.getByLabel('Meta secreta Sand Dwellers').fill('2');
+    await page
+      .getByLabel('Selecionar carta de Prescience')
+      .selectOption('stunted_worms');
+    await page.getByRole('button', { name: /^Revelar$/ }).click();
+    await expect(page.getByText(/Stunted Worms/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /Reivindicar Carta/i }).click();
+    await expect(page.getByText(/VITÓRIA ATREIDES!/i)).toBeVisible();
+
+    // Alocar 1 Bene Gesserit Token (+1 Action Die Atreides) e alternar som
+    await page
+      .getByRole('button', { name: /Alocar 1 BG Token no Dashboard/i })
+      .click();
+    await expect(page.getByText(/Seus Action Dice \(5 rest\. de 5\)/i)).toBeVisible();
+    await page.getByLabel('Alternar sons').click();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });
