@@ -1,4 +1,7 @@
-import type { HarkonnenNamedLeader } from '../../../models/game';
+import type {
+  AtreidesNamedLeader,
+  HarkonnenNamedLeader,
+} from '../../../models/game';
 
 function assetUrl(relativePath: string): string {
   const base = import.meta.env.BASE_URL ?? '/';
@@ -19,6 +22,18 @@ export const LEADER_MINI_ASSETS: Record<HarkonnenNamedLeader, string> = {
   CAPTAIN_ARAMSHAM: assetUrl('minis/captain-aramsham.webp'),
   THUFIR_HAWAT: assetUrl('minis/thufir-hawat.webp'),
   GAIUS_HELEN_MOHIAM: assetUrl('minis/gaius-helen-mohiam.webp'),
+  EMPEROR_SHADDAM_IV: assetUrl('minis/emperor-shaddam-iv.webp'),
+};
+
+export const ATREIDES_LEADER_MINI_ASSETS: Record<AtreidesNamedLeader, string> = {
+  PAUL_ATREIDES: assetUrl('minis/paul-atreides.webp'),
+  LADY_JESSICA: assetUrl('minis/lady-jessica.webp'),
+  GURNEY_HALLECK: assetUrl('minis/gurney-halleck.webp'),
+  REVEREND_MOTHER_JESSICA: assetUrl('minis/reverend-mother-jessica.webp'),
+  ALIA: assetUrl('minis/alia.webp'),
+  STILGAR: assetUrl('minis/stilgar.webp'),
+  CHANI: assetUrl('minis/chani.webp'),
+  PAUL_MUADDIB: assetUrl('minis/paul-muaddib.webp'),
 };
 
 export const UNIT_MINI_ASSETS = {

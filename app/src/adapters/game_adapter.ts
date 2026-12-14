@@ -4,7 +4,7 @@ import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -37,6 +37,10 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     targetSietchCard: model.targetSietchCard ? { ...model.targetSietchCard } : null,
     destroyedSietches: [...model.destroyedSietches],
     hawatSchemingSetAside: model.hawatSchemingSetAside,
+    hawatSchemingCount: model.hawatSchemingCount,
+    spentLeaderCards: [...model.spentLeaderCards],
+    emperorShaddamInPlay: model.emperorShaddamInPlay,
+    feydEnteredEarly: model.feydEnteredEarly,
     board: {
       areas: Object.fromEntries(
         Object.entries(model.board.areas).map(([id, area]) => [
@@ -110,6 +114,11 @@ export function trySessionWireToModel(
     targetSietchCard: parsed.targetSietchCard,
     destroyedSietches: parsed.destroyedSietches,
     hawatSchemingSetAside: parsed.hawatSchemingSetAside,
+    hawatSchemingCount:
+      parsed.hawatSchemingCount ?? (parsed.hawatSchemingSetAside ? 1 : 0),
+    spentLeaderCards: parsed.spentLeaderCards ?? [],
+    emperorShaddamInPlay: parsed.emperorShaddamInPlay ?? false,
+    feydEnteredEarly: parsed.feydEnteredEarly ?? false,
     board: resolvedBoard,
     config: {
       combatEndRule: parsed.config.combatEndRule,

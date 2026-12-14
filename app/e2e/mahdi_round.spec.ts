@@ -139,4 +139,38 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     expect(manifest.display).toBe('standalone');
     expect(manifest.icons.length).toBeGreaterThan(0);
   });
+
+  test('consulta catálogo de 36 cartas do Bot, ativa Emperor Shaddam IV e verifica CHOAM Ban (SL=5)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Ativar CHOAM Imperium Ban e verificar Stacking Limit = 5
+    await page.getByRole('button', { name: /CHOAM: Inativo/i }).click();
+    await expect(page.getByText(/Higher Costs of Maintenance/i)).toBeVisible();
+    await expect(page.getByText(/Stacking Limit Bot: 5 Units/i)).toBeVisible();
+
+    // Ir para Turno Bot, buscar carta Rage Overcame Shaddam IV e ativar o Imperador
+    await switchTab(page, /Turno/i, /Bot/i);
+    await page.getByLabel(/Buscar carta do Bot/i).fill('Shaddam');
+    await page
+      .getByRole('button', { name: /Rage Overcame Shaddam IV \(4 Regulars\)/i })
+      .click();
+    await expect(page.getByText(/Como o Bot Mahdi resolve na mesa/i)).toBeVisible();
+    await expect(page.getByText(/CHOAM Imperium Ban ATIVO/i)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Ativar Emperor Shaddam IV em Jogo/i })
+      .click();
+    await expect(page.getByText(/Emperor Shaddam IV JÁ está em jogo/i)).toBeVisible();
+
+    // Garante zero overflow horizontal na aba Turno Bot com todos os novos cards
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

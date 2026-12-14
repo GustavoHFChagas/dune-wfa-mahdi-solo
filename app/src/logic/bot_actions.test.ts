@@ -117,4 +117,19 @@ describe('bot_actions (Motor Autônomo Harkonnen A1–A3, B e D)', () => {
     ).filter((v) => v === 'ORNITHOPTER').length;
     expect(totalOrnisAfter).toBe(1);
   });
+
+  it('enforces CHOAM Imperium Ban reducing Harkonnen deployment Stacking Limit to 5', () => {
+    const board = createInitialBoardState();
+    // Arrakeen starts with 4 units (2 regular + 2 elite); with CHOAM ban (SL=5) only 1 unit fits in Arrakeen
+    const decision = decideDeploymentAction(board, 'GARA_KULON', [], ['CHOAM']);
+    expect(decision.kind).toBe('DEPLOY');
+    const arrakeenAfter = decision.proposedBoardState.areas['arrakeen']!.harkonnenLegion!;
+    const arrakeenUnits =
+      arrakeenAfter.regularUnits +
+      arrakeenAfter.eliteUnits +
+      arrakeenAfter.specialEliteUnits +
+      arrakeenAfter.deploymentTokens;
+    expect(arrakeenUnits).toBeLessThanOrEqual(5);
+    expect(decision.reasons.some((r) => r.includes('/5 SL'))).toBe(true);
+  });
 });

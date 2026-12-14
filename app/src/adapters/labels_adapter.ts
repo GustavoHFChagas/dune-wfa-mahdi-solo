@@ -1,5 +1,7 @@
 import type {
   ActionDieFace,
+  BotCardTag,
+  BotLeaderAvailability,
   HarkonnenNamedLeader,
   ImperiumFaction,
   RoundPhase,
@@ -74,15 +76,18 @@ export const IMPERIUM_FACTION_LABELS: Record<
 > = {
   CHOAM: {
     name: 'CHOAM',
-    banSummary: 'Aplique o texto do cartão CHOAM Imperium Ban durante todo o round.',
+    banSummary:
+      'Higher Costs of Maintenance: Stacking Limit das Legiões Harkonnen reduzido de 6 para 5 Units.',
   },
   SPACING_GUILD: {
     name: 'Spacing Guild',
-    banSummary: 'Solo: revelar Sietch/Deployment Token voluntariamente NÃO adiciona carta ao Reinforcements Deck.',
+    banSummary:
+      'Prohibitive Price for Weather Satellites: sem Scouting; revelar Sietch/Token voluntariamente NÃO gera carta de reforço.',
   },
   LANDSRAAD: {
     name: 'Landsraad',
-    banSummary: 'Solo: Harkonnen NÃO pode descartar cartas do Reinforcements Deck em combate.',
+    banSummary:
+      'The Forms Must Be Obeyed: Bot Harkonnen NÃO pode descartar cartas do Reinforcements Deck em combate.',
   },
 };
 
@@ -124,6 +129,32 @@ export const LEADER_LABELS: Record<HarkonnenNamedLeader, string> = {
   THUFIR_HAWAT: 'Thufir Hawat',
   CAPTAIN_ARAMSHAM: 'Captain Aramsham',
   GAIUS_HELEN_MOHIAM: 'Gaius Helen Mohiam',
+  EMPEROR_SHADDAM_IV: 'Emperor Shaddam IV',
+};
+
+export const LEADER_AVAILABILITY_LABELS: Record<
+  BotLeaderAvailability,
+  { readonly label: string; readonly tone: 'emerald' | 'amber' | 'red' | 'stone' }
+> = {
+  READY: { label: 'Pronto (Ativar!)', tone: 'emerald' },
+  SPENT: { label: 'Gasto no Round', tone: 'amber' },
+  IN_TANK: { label: 'No Regen Tank', tone: 'red' },
+  NOT_YET_IN_PLAY: { label: 'Fora de Jogo', tone: 'stone' },
+  REMOVED: { label: 'Removido', tone: 'stone' },
+};
+
+export const BOT_CARD_TAG_LABELS: Record<BotCardTag, string> = {
+  DEPLOY: 'Deployment',
+  MOVE: 'Movimento',
+  ATTACK: 'Ataque',
+  SURPRISE: 'Surprise Attack',
+  LEADER: 'Leader',
+  VEHICLES: 'Veículos',
+  WORMSIGN: 'Wormsign',
+  DRAW: '+Reforços',
+  PLAY_EXTRA: '+1 Carta',
+  BG_TOKEN: 'BG Token',
+  SPECIAL: 'Especial',
 };
 
 export const WIZARD_FLOW_LABELS: Record<WizardFlowId, string> = {

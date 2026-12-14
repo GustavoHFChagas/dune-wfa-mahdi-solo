@@ -65,6 +65,7 @@ export const namedLeaderWireSchema = z.enum([
   'THUFIR_HAWAT',
   'CAPTAIN_ARAMSHAM',
   'GAIUS_HELEN_MOHIAM',
+  'EMPEROR_SHADDAM_IV',
 ]);
 
 export const planningDeckSideWireSchema = z.enum(['HARKONNEN', 'CORRINO']);
@@ -107,7 +108,7 @@ export const boardStateWireSchema = z.object({
 });
 
 export const gameSessionWireSchema = z.object({
-  schemaVersion: z.union([z.literal(2), z.literal(3)]),
+  schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   id: z.string().min(1),
   round: z.number().int().min(1),
   phase: roundPhaseWireSchema,
@@ -138,6 +139,10 @@ export const gameSessionWireSchema = z.object({
   targetSietchCard: tacticalCardWireSchema.nullable(),
   destroyedSietches: z.array(sietchIdWireSchema),
   hawatSchemingSetAside: z.boolean(),
+  hawatSchemingCount: z.number().int().min(0).max(3).optional(),
+  spentLeaderCards: z.array(namedLeaderWireSchema).optional(),
+  emperorShaddamInPlay: z.boolean().optional(),
+  feydEnteredEarly: z.boolean().optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),

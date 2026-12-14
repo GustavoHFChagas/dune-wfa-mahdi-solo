@@ -46,6 +46,7 @@ export function createInitialGameSession(
     activeBans: [],
     unlockedBonusDice: 0,
     spentDice: [],
+    spentLeaderCards: [],
     lastRolledDie: null,
     lastRollRerolls: 0,
     regenerationTank: [null, null, null, null],
@@ -58,6 +59,9 @@ export function createInitialGameSession(
     targetSietchCard: null,
     destroyedSietches: [],
     hawatSchemingSetAside: false,
+    hawatSchemingCount: 0,
+    emperorShaddamInPlay: false,
+    feydEnteredEarly: false,
     board: createInitialBoardState(),
     config: {
       combatEndRule: 'OFFICIAL_HALF',
@@ -263,6 +267,7 @@ export function finishRoundAndStartNext(
     supremacy: Math.min(10, session.supremacy + 1),
     unlockedBonusDice: 0,
     spentDice: [],
+    spentLeaderCards: [],
     lastRolledDie: null,
     lastRollRerolls: 0,
     recentlyExitedLeaders: [],
@@ -294,4 +299,43 @@ export function getNextMentatDeck(
 ): PlanningDeckSide {
   if (lastDiscardDeck === 'HARKONNEN') return 'CORRINO';
   return 'HARKONNEN';
+}
+
+export function toggleSpentLeaderCard(
+  session: GameSession,
+  leader: HarkonnenNamedLeader,
+): GameSession {
+  const alreadySpent = session.spentLeaderCards.includes(leader);
+  return {
+    ...session,
+    spentLeaderCards: alreadySpent
+      ? session.spentLeaderCards.filter((id) => id !== leader)
+      : [...session.spentLeaderCards, leader],
+  };
+}
+
+export function setHawatSchemingCount(
+  session: GameSession,
+  count: number,
+): GameSession {
+  const clamped = Math.max(0, Math.min(3, Math.floor(count)));
+  return {
+    ...session,
+    hawatSchemingCount: clamped,
+    hawatSchemingSetAside: clamped > 0,
+  };
+}
+
+export function toggleEmperorShaddamInPlay(session: GameSession): GameSession {
+  return {
+    ...session,
+    emperorShaddamInPlay: !session.emperorShaddamInPlay,
+  };
+}
+
+export function toggleFeydEnteredEarly(session: GameSession): GameSession {
+  return {
+    ...session,
+    feydEnteredEarly: !session.feydEnteredEarly,
+  };
 }

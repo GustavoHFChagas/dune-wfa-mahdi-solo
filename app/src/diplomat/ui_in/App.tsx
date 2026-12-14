@@ -332,6 +332,7 @@ export function App({ controller }: AppProps) {
       <main className="mx-auto w-full max-w-4xl flex-1 p-4">
         {activeTab === 'ROUND' && (
           <RoundTab
+            controller={controller}
             session={session}
             stats={stats}
             onSetPhase={(phase) =>
@@ -447,8 +448,17 @@ export function App({ controller }: AppProps) {
             onRecordDiscard={(side) =>
               applySessionUpdate(controller.recordPlanningDiscard(session, side))
             }
-            onToggleHawatScheming={() =>
-              applySessionUpdate(controller.toggleHawatScheming(session))
+            onSetHawatCount={(count) =>
+              applySessionUpdate(controller.setHawatSchemingCount(session, count))
+            }
+            onToggleSpentLeader={(leader) =>
+              applySessionUpdate(controller.toggleSpentLeader(session, leader))
+            }
+            onToggleShaddam={() =>
+              applySessionUpdate(controller.toggleEmperorShaddamInPlay(session))
+            }
+            onToggleFeydEarly={() =>
+              applySessionUpdate(controller.toggleFeydEnteredEarly(session))
             }
             onOpenMapForDie={openMapForDie}
           />

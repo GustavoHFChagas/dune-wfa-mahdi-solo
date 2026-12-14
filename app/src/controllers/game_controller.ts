@@ -19,9 +19,24 @@ import {
   decideLeadershipOrStrategyAction,
 } from '../logic/bot_actions';
 import {
+  getCardDynamicSoloAlerts,
+  searchBotCards,
+} from '../logic/bot_cards_catalog';
+import {
+  ATREIDES_LEADER_SPECS,
+  BOT_LEADER_SPECS,
+  calculateSpecialCombatConversion,
+  getBotLeaderAvailability,
+  getReadyBotLeadersForDie,
+} from '../logic/bot_leaders';
+import {
   planAirVehiclesPlacement,
   planHarvestersPlacement,
 } from '../logic/bot_vehicles';
+import {
+  getHarkonnenStackingLimit,
+  getImperiumBanSpec,
+} from '../logic/imperium_bans';
 import {
   allocateHarkonnenCasualties,
   calculateReinforcementDiscard,
@@ -53,9 +68,13 @@ import {
   recordManualHarkonnenDie,
   rollAndRecordHarkonnenDie,
   setImperiumLevel,
+  setHawatSchemingCount,
   setPhase,
   toggleDestroyedSietch,
+  toggleEmperorShaddamInPlay,
+  toggleFeydEnteredEarly,
   toggleImperiumBan,
+  toggleSpentLeaderCard,
 } from '../logic/round_engine';
 import { calculateSpiceHarvestPlan } from '../logic/spice_harvest';
 import {
@@ -82,11 +101,17 @@ import type {
 } from '../models/board';
 import type {
   ActionDieFace,
+  AtreidesLeaderSpec,
+  BotLeaderAvailability,
+  BotLeaderSpec,
+  BotPlanningCardSpec,
   CasualtyAllocationResult,
   CombatPowerResult,
+  CombatStrip,
   GameConfig,
   GameSession,
   HarkonnenNamedLeader,
+  ImperiumBanSpec,
   ImperiumFaction,
   ImperiumStep,
   LegionComposition,
@@ -154,6 +179,13 @@ export interface GameController {
     side: PlanningDeckSide,
   ): Promise<GameSession>;
   toggleHawatScheming(session: GameSession): Promise<GameSession>;
+  setHawatSchemingCount(session: GameSession, count: number): Promise<GameSession>;
+  toggleSpentLeader(
+    session: GameSession,
+    leader: HarkonnenNamedLeader,
+  ): Promise<GameSession>;
+  toggleEmperorShaddamInPlay(session: GameSession): Promise<GameSession>;
+  toggleFeydEnteredEarly(session: GameSession): Promise<GameSession>;
   setCombatEndRule(
     session: GameSession,
     rule: GameConfig['combatEndRule'],
@@ -239,6 +271,36 @@ export interface GameController {
   getWizardEntry(flowId: WizardFlowId): WizardNode;
   getWizardNode(nodeId: string): WizardNode;
   getSpecialRules(): readonly SpecialRuleCard[];
+  getBotLeaders(): readonly BotLeaderSpec[];
+  getAtreidesLeaders(): readonly AtreidesLeaderSpec[];
+  getBotLeaderAvailability(
+    leader: HarkonnenNamedLeader,
+    session: GameSession,
+  ): BotLeaderAvailability;
+  getReadyBotLeadersForDie(
+    face: ActionDieFace,
+    session: GameSession,
+  ): readonly BotLeaderSpec[];
+  getImperiumBanSpec(faction: ImperiumFaction): ImperiumBanSpec;
+  getHarkonnenStackingLimit(session: GameSession): number;
+  searchBotCards(
+    query: string,
+    deckFilter?: 'ALL' | PlanningDeckSide,
+  ): readonly BotPlanningCardSpec[];
+  getBotCardAlerts(
+    card: BotPlanningCardSpec,
+    session: GameSession,
+  ): readonly string[];
+  calculateSpecialCombatConversion(
+    specialRolls: number,
+    namedLeaderStrips: readonly CombatStrip[],
+    genericLeadersCount: number,
+  ): {
+    readonly hits: number;
+    readonly shields: number;
+    readonly conversionsUsed: number;
+    readonly unconvertedSpecials: number;
+  };
   exportSessionJson(session: GameSession): string;
   importSessionJson(rawJson: string): Promise<GameSession | null>;
 }
@@ -344,10 +406,24 @@ export function createGameController(
     },
 
     toggleHawatScheming(session) {
-      return persist({
-        ...session,
-        hawatSchemingSetAside: !session.hawatSchemingSetAside,
-      });
+      const nextCount = session.hawatSchemingCount > 0 ? 0 : 1;
+      return persist(setHawatSchemingCount(session, nextCount));
+    },
+
+    setHawatSchemingCount(session, count) {
+      return persist(setHawatSchemingCount(session, count));
+    },
+
+    toggleSpentLeader(session, leader) {
+      return persist(toggleSpentLeaderCard(session, leader));
+    },
+
+    toggleEmperorShaddamInPlay(session) {
+      return persist(toggleEmperorShaddamInPlay(session));
+    },
+
+    toggleFeydEnteredEarly(session) {
+      return persist(toggleFeydEnteredEarly(session));
     },
 
     setCombatEndRule(session, rule) {
@@ -449,12 +525,14 @@ export function createGameController(
             face,
             tsId,
             session.destroyedSietches,
+            session.activeBans,
           );
         case 'DEPLOYMENT':
           return decideDeploymentAction(
             session.board,
             tsId,
             session.destroyedSietches,
+            session.activeBans,
           );
         case 'HOUSE':
           return decideHouseAction(
@@ -535,6 +613,16 @@ export function createGameController(
     getWizardEntry: getWizardEntryNode,
     getWizardNode,
     getSpecialRules: () => SPECIAL_RULES_CATALOG,
+    getBotLeaders: () => BOT_LEADER_SPECS,
+    getAtreidesLeaders: () => ATREIDES_LEADER_SPECS,
+    getBotLeaderAvailability,
+    getReadyBotLeadersForDie,
+    getImperiumBanSpec,
+    getHarkonnenStackingLimit: (session) =>
+      getHarkonnenStackingLimit(session.activeBans),
+    searchBotCards,
+    getBotCardAlerts: getCardDynamicSoloAlerts,
+    calculateSpecialCombatConversion,
 
     exportSessionJson(session) {
       return JSON.stringify(sessionModelToWire(session), null, 2);
