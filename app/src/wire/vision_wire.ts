@@ -29,5 +29,18 @@ export const boardVisionScanWireSchema = z.object({
   samples: z.array(areaVisionSampleWireSchema),
 });
 
+export const cardScanFilterWireSchema = z.enum([
+  'ALL',
+  'BOT_PLANNING',
+  'PRESCIENCE',
+]);
+
+export const cardOcrScanWireSchema = z.object({
+  rawText: z.string().max(4000),
+  filter: cardScanFilterWireSchema.default('ALL'),
+  maxResults: z.number().int().min(1).max(10).default(3),
+});
+
 export type QuadCornersWire = z.infer<typeof quadCornersWireSchema>;
 export type BoardVisionScanWire = z.infer<typeof boardVisionScanWireSchema>;
+export type CardOcrScanWire = z.infer<typeof cardOcrScanWireSchema>;

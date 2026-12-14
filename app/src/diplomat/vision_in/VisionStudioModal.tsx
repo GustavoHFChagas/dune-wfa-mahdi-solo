@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  Map as MapIcon,
   RefreshCw,
   RotateCcw,
   ScanLine,
+  ScanText,
   SlidersHorizontal,
   Upload,
   X,
@@ -28,10 +30,14 @@ import {
   stopCameraStream,
   type CameraFacingMode,
 } from './camera_capture';
+import { CardScannerPanel } from './CardScannerPanel';
 import { loadSavedBoardQuad, saveBoardQuad } from './vision_prefs';
+
+export type VisionStudioMode = 'BOARD' | 'CARD';
 
 export interface VisionStudioModalProps {
   readonly open: boolean;
+  readonly initialMode?: VisionStudioMode | undefined;
   readonly controller: GameController;
   readonly session: GameSession;
   readonly onClose: () => void;
@@ -44,11 +50,13 @@ const CORNER_LABELS = ['SE (Topo-Esq)', 'SD (Topo-Dir)', 'ID (Base-Dir)', 'IE (B
 
 export function VisionStudioModal({
   open,
+  initialMode = 'BOARD',
   controller,
   session,
   onClose,
   onSessionUpdated,
 }: VisionStudioModalProps) {
+  const [studioMode, setStudioMode] = useState<VisionStudioMode>(initialMode);
   const [step, setStep] = useState<StudioStep>('CAPTURE');
   const [facingMode, setFacingMode] = useState<CameraFacingMode>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -73,7 +81,9 @@ export function VisionStudioModal({
   const areas = useMemo(() => controller.getMapAreas(), [controller]);
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setStudioMode(initialMode);
+    } else {
       stopCameraStream(streamRef.current);
       streamRef.current = null;
       setCameraActive(false);
@@ -82,7 +92,7 @@ export function VisionStudioModal({
       stopCameraStream(streamRef.current);
       streamRef.current = null;
     };
-  }, [open]);
+  }, [open, initialMode]);
 
   if (!open) return null;
 
@@ -234,10 +244,14 @@ export function VisionStudioModal({
             <Camera className="h-5 w-5" />
             <div>
               <h2 className="text-sm font-bold dune-title text-amber-100">
-                V2 · Scanner de Tabuleiro (101 Áreas Offline)
+                {studioMode === 'BOARD'
+                  ? 'V2 · Scanner de Tabuleiro (101 Áreas Offline)'
+                  : 'V2 · Scanner de Cartas Físicas (OCR + Fuzzy Match)'}
               </h2>
               <p className="text-[11px] text-stone-400">
-                Homografia 3×3 + detecção HSV das peças vermelhas (Harkonnen) e verdes (Atreides).
+                {studioMode === 'BOARD'
+                  ? 'Homografia 3×3 + detecção HSV das peças vermelhas (Harkonnen) e verdes (Atreides).'
+                  : 'Lê o título das 36 Bot Planning Cards e 16 Prescience Cards com aplicação em 1 toque.'}
               </p>
             </div>
           </div>
@@ -251,37 +265,81 @@ export function VisionStudioModal({
           </button>
         </div>
 
-        {/* Stepper */}
-        <div className="grid grid-cols-3 gap-1.5 border-b border-stone-800 bg-stone-950/70 px-4 py-2 text-[11px] font-bold">
-          {(
-            [
-              { id: 'CAPTURE', label: '1. Capturar Foto' },
-              { id: 'ALIGN', label: '2. Alinhar 4 Cantos' },
-              { id: 'REVIEW', label: '3. Revisar & Aplicar' },
-            ] as const
-          ).map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              disabled={
-                (s.id === 'ALIGN' && !photoDataUrl) ||
-                (s.id === 'REVIEW' && !analysis)
-              }
-              onClick={() => setStep(s.id)}
-              className={`rounded-lg py-1.5 px-2 text-center transition disabled:opacity-40 ${
-                step === s.id
-                  ? 'bg-amber-600 text-stone-950'
-                  : 'border border-stone-800 bg-stone-900 text-stone-300'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+        {/* Seletor de Modo do Vision Studio */}
+        <div className="grid grid-cols-2 gap-1.5 border-b border-stone-800 bg-stone-950/90 px-4 py-2 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              setStudioMode('BOARD');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 transition ${
+              studioMode === 'BOARD'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5" />
+            Tabuleiro (101 Áreas)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              handleStopCamera();
+              setStudioMode('CARD');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 transition ${
+              studioMode === 'CARD'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <ScanText className="h-3.5 w-3.5" />
+            Carta Física (OCR)
+          </button>
         </div>
+
+        {/* Stepper do Tabuleiro */}
+        {studioMode === 'BOARD' && (
+          <div className="grid grid-cols-3 gap-1.5 border-b border-stone-800 bg-stone-950/70 px-4 py-2 text-[11px] font-bold">
+            {(
+              [
+                { id: 'CAPTURE', label: '1. Capturar Foto' },
+                { id: 'ALIGN', label: '2. Alinhar 4 Cantos' },
+                { id: 'REVIEW', label: '3. Revisar & Aplicar' },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                disabled={
+                  (s.id === 'ALIGN' && !photoDataUrl) ||
+                  (s.id === 'REVIEW' && !analysis)
+                }
+                onClick={() => setStep(s.id)}
+                className={`rounded-lg py-1.5 px-2 text-center transition disabled:opacity-40 ${
+                  step === s.id
+                    ? 'bg-amber-600 text-stone-950'
+                    : 'border border-stone-800 bg-stone-900 text-stone-300'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Body */}
         <div className="overflow-y-auto p-4 space-y-4">
-          {step === 'CAPTURE' && (
+          {studioMode === 'CARD' && (
+            <CardScannerPanel
+              controller={controller}
+              session={session}
+              onSessionUpdated={onSessionUpdated}
+              onClose={onClose}
+            />
+          )}
+
+          {studioMode === 'BOARD' && step === 'CAPTURE' && (
             <div className="space-y-3">
               <div className="rounded-xl border border-stone-800 bg-stone-950 overflow-hidden aspect-video relative flex items-center justify-center">
                 <video
@@ -364,7 +422,7 @@ export function VisionStudioModal({
             </div>
           )}
 
-          {step === 'ALIGN' && photoDataUrl && (
+          {studioMode === 'BOARD' && step === 'ALIGN' && photoDataUrl && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <p className="text-stone-300">
@@ -464,7 +522,7 @@ export function VisionStudioModal({
             </div>
           )}
 
-          {step === 'REVIEW' && analysis && warpedPreviewUrl && (
+          {studioMode === 'BOARD' && step === 'REVIEW' && analysis && warpedPreviewUrl && (
             <div className="space-y-3">
               {/* Preview retificado com overlay dos polígonos detectados */}
               <div className="relative rounded-xl border border-amber-800/60 bg-stone-950 overflow-hidden">

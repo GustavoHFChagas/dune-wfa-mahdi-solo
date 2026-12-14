@@ -2,7 +2,10 @@ import {
   sessionModelToWire,
   trySessionWireToModel,
 } from '../adapters/game_adapter';
-import { tryParseBoardVisionSamples } from '../adapters/vision_adapter';
+import {
+  tryParseBoardVisionSamples,
+  tryParseCardOcrScan,
+} from '../adapters/vision_adapter';
 import type { RngPort } from '../diplomat/rng_out';
 import {
   createNoopSoundPort,
@@ -38,6 +41,7 @@ import {
 } from '../logic/atreides_prescience';
 import { previewBotCardExecution } from '../logic/bot_card_executor';
 import {
+  getBotCardById,
   getCardDynamicSoloAlerts,
   searchBotCards,
 } from '../logic/bot_cards_catalog';
@@ -108,6 +112,7 @@ import {
   getHarkonnenRoundDiceBudget,
   getTsmfActiveRow,
 } from '../logic/tsmf_and_dice';
+import { matchScannedCardText } from '../logic/vision_card_matcher';
 import {
   analyzeBoardVisionSamples,
   applyApprovedVisionProposals,
@@ -165,6 +170,7 @@ import type {
 } from '../models/game';
 import type {
   BoardVisionAnalysis,
+  CardVisionAnalysis,
   HomographyMatrix,
   PlasticFactionClass,
   Point2D,
@@ -378,6 +384,7 @@ export interface GameController {
     query: string,
     deckFilter?: 'ALL' | PlanningDeckSide,
   ): readonly BotPlanningCardSpec[];
+  getBotPlanningCardById(cardId: string): BotPlanningCardSpec | undefined;
   getBotCardAlerts(
     card: BotPlanningCardSpec,
     session: GameSession,
@@ -415,6 +422,7 @@ export interface GameController {
     analysis: BoardVisionAnalysis,
     approvedProposalIds: readonly string[],
   ): Promise<GameSession>;
+  matchVisionCardText(rawWire: unknown): CardVisionAnalysis | null;
   calculateSpecialCombatConversion(
     specialRolls: number,
     namedLeaderStrips: readonly CombatStrip[],
@@ -892,6 +900,7 @@ export function createGameController(
     getHarkonnenStackingLimit: (session) =>
       getHarkonnenStackingLimit(session.activeBans),
     searchBotCards,
+    getBotPlanningCardById: getBotCardById,
     getBotCardAlerts: getCardDynamicSoloAlerts,
     previewBotCardExecution,
     async applyBotCardExecution(cardId, session) {
@@ -923,6 +932,15 @@ export function createGameController(
       if (updated === session) return Promise.resolve(session);
       playCue(updated, 'apply');
       return persist(updated);
+    },
+    matchVisionCardText(rawWire) {
+      const parsed = tryParseCardOcrScan(rawWire);
+      if (!parsed) return null;
+      return matchScannedCardText(
+        parsed.rawText,
+        parsed.filter,
+        parsed.maxResults,
+      );
     },
     calculateSpecialCombatConversion,
 
