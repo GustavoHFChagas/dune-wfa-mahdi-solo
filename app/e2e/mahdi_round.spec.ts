@@ -231,4 +231,39 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('abre Setup Guiado, auto-aplica carta Sandmasters no Mapa e verifica registro no Histórico', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Abrir e fechar o Setup Guiado
+    await page.getByRole('button', { name: /Setup Guiado/i }).click();
+    await expect(
+      page.getByRole('dialog', { name: /Setup Guiado/i }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /^Fechar$/ }).click();
+
+    // Ir para Turno Bot, buscar Sandmasters e auto-aplicar efeito no mapa
+    await switchTab(page, /Turno/i, /Bot/i);
+    await page.getByLabel(/Buscar carta do Bot/i).fill('Sandmasters');
+    await page.getByRole('button', { name: /Sandmasters/i }).click();
+    await expect(
+      page.getByRole('button', { name: /Aplicar Efeito no Mapa/i }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Aplicar Efeito no Mapa/i }).click();
+
+    // Verificar evento registrado automaticamente no Histórico (aba Regras & Config)
+    await switchTab(page, /Regras/i, /Regras/i);
+    await page.getByRole('button', { name: /Histórico \(/i }).click();
+    await expect(page.getByText(/Sandmasters/i)).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

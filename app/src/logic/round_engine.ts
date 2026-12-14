@@ -69,6 +69,7 @@ export function createInitialGameSession(
     feydEnteredEarly: false,
     brainPlan: null,
     atreides: createInitialAtreidesState(),
+    matchLog: [],
     board: createInitialBoardState(),
     config: {
       combatEndRule: 'OFFICIAL_HALF',

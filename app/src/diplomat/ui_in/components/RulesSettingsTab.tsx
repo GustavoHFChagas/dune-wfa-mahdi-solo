@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { BookOpen, Download, HelpCircle, RotateCcw, Settings, Upload } from 'lucide-react';
+import {
+  BookOpen,
+  Download,
+  HelpCircle,
+  History,
+  RotateCcw,
+  Settings,
+  Upload,
+} from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
 import type { BotBrainId, GameConfig, GameSession } from '../../../models/game';
+import { MatchLogPanel } from './MatchLogPanel';
 import { TableHelperContent } from './TableHelperModal';
 
 interface RulesSettingsTabProps {
@@ -10,6 +19,7 @@ interface RulesSettingsTabProps {
   readonly onSetCombatEndRule: (rule: GameConfig['combatEndRule']) => void;
   readonly onSetSoundEnabled: (enabled: boolean) => void;
   readonly onSetBotBrain: (brain: BotBrainId) => void;
+  readonly onClearMatchLog: () => void;
   readonly onResetSession: () => void;
   readonly onImportSessionJson: (raw: string) => Promise<boolean>;
 }
@@ -22,10 +32,11 @@ export function RulesSettingsTab({
   onSetCombatEndRule,
   onSetSoundEnabled,
   onSetBotBrain,
+  onClearMatchLog,
   onResetSession,
   onImportSessionJson,
 }: RulesSettingsTabProps) {
-  const [sectionView, setSectionView] = useState<'GUIDE' | 'RULES'>('GUIDE');
+  const [sectionView, setSectionView] = useState<'GUIDE' | 'LOG' | 'RULES'>('GUIDE');
   const [selectedTag, setSelectedTag] = useState<(typeof RULE_TAGS)[number]>('TODAS');
   const [jsonBuffer, setJsonBuffer] = useState<string>('');
   const [ioMessage, setIoMessage] = useState<string | null>(null);
@@ -60,37 +71,56 @@ export function RulesSettingsTab({
 
   return (
     <div className="space-y-4">
-      {/* Alternador: Guia de Mesa (Passo a Passo) vs Regras Especiais Mahdi */}
+      {/* Alternador: Guia de Mesa vs Histórico da Partida vs Regras Especiais Mahdi */}
       <section className="dune-card rounded-2xl p-4 space-y-3">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setSectionView('GUIDE')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-xs font-bold transition ${
               sectionView === 'GUIDE'
                 ? 'bg-amber-600 text-stone-950'
                 : 'border border-stone-800 bg-stone-950 text-stone-300 hover:border-amber-700/60'
             }`}
           >
-            <HelpCircle className="h-4 w-4" />
-            Guia de Mesa (Fase a Fase)
+            <HelpCircle className="h-4 w-4 shrink-0" />
+            <span className="truncate">Guia de Mesa</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionView('LOG')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-xs font-bold transition ${
+              sectionView === 'LOG'
+                ? 'bg-amber-600 text-stone-950'
+                : 'border border-stone-800 bg-stone-950 text-stone-300 hover:border-amber-700/60'
+            }`}
+          >
+            <History className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              Histórico ({session.matchLog.length})
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setSectionView('RULES')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-xs font-bold transition ${
               sectionView === 'RULES'
                 ? 'bg-amber-600 text-stone-950'
                 : 'border border-stone-800 bg-stone-950 text-stone-300 hover:border-amber-700/60'
             }`}
           >
-            <BookOpen className="h-4 w-4" />
-            Regras Especiais Mahdi
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span className="truncate">Regras Mahdi</span>
           </button>
         </div>
 
         {sectionView === 'GUIDE' ? (
           <TableHelperContent />
+        ) : sectionView === 'LOG' ? (
+          <MatchLogPanel
+            entries={session.matchLog}
+            onClearLog={onClearMatchLog}
+          />
         ) : (
           <>
             <div className="flex flex-wrap gap-1.5">

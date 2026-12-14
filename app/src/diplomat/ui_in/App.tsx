@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BookOpen,
   Compass,
@@ -24,14 +24,28 @@ import type {
   CombatOutcomeInput,
 } from '../../models/board';
 import type { ActionDieFace, GameSession, WizardFlowId } from '../../models/game';
-import { BotTurnTab } from './components/BotTurnTab';
-import { CombatSpiceTab } from './components/CombatSpiceTab';
 import { ART_ASSETS } from './components/DuneAssets';
 import { SietchIcon } from './components/DuneIcons';
+import { GuidedSetupModal } from './components/GuidedSetupModal';
 import { RoundTab } from './components/RoundTab';
-import { RulesSettingsTab } from './components/RulesSettingsTab';
 import { TableHelperModal } from './components/TableHelperModal';
-import { MapTab } from './map/MapTab';
+
+const BotTurnTab = lazy(() =>
+  import('./components/BotTurnTab').then((m) => ({ default: m.BotTurnTab })),
+);
+const CombatSpiceTab = lazy(() =>
+  import('./components/CombatSpiceTab').then((m) => ({
+    default: m.CombatSpiceTab,
+  })),
+);
+const RulesSettingsTab = lazy(() =>
+  import('./components/RulesSettingsTab').then((m) => ({
+    default: m.RulesSettingsTab,
+  })),
+);
+const MapTab = lazy(() =>
+  import('./map/MapTab').then((m) => ({ default: m.MapTab })),
+);
 
 interface AppProps {
   readonly controller: GameController;
@@ -49,6 +63,7 @@ export function App({ controller }: AppProps) {
   const [wizardNodeId, setWizardNodeId] = useState<string>('a1-start');
   const [confirmHeaderReset, setConfirmHeaderReset] = useState<boolean>(false);
   const [helperOpen, setHelperOpen] = useState<boolean>(false);
+  const [setupOpen, setSetupOpen] = useState<boolean>(false);
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
@@ -437,9 +452,17 @@ export function App({ controller }: AppProps) {
                 controller.adjustAtreidesDiceUsed(session, delta),
               )
             }
+            onOpenGuidedSetup={() => setSetupOpen(true)}
           />
         )}
 
+        <Suspense
+          fallback={
+            <div className="dune-card rounded-2xl p-6 text-center text-xs text-amber-200/80">
+              Carregando módulo de Arrakis...
+            </div>
+          }
+        >
         {activeTab === 'MAP' && (
           <MapTab
             controller={controller}
@@ -537,6 +560,9 @@ export function App({ controller }: AppProps) {
             onToggleFeydEarly={() =>
               applySessionUpdate(controller.toggleFeydEnteredEarly(session))
             }
+            onApplyCardEffect={(cardId) =>
+              applySessionUpdate(controller.applyBotCardExecution(cardId, session))
+            }
             onOpenMapForDie={openMapForDie}
           />
         )}
@@ -572,6 +598,9 @@ export function App({ controller }: AppProps) {
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
+            onClearMatchLog={() =>
+              applySessionUpdate(controller.clearMatchLog(session))
+            }
             onResetSession={() => {
               setUndoStack([]);
               void controller.resetSession().then(setSession);
@@ -585,12 +614,32 @@ export function App({ controller }: AppProps) {
             }}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Modal do Guia de Mesa (Helper) */}
       <TableHelperModal
         open={helperOpen}
         onClose={() => setHelperOpen(false)}
+      />
+
+      {/* Modal de Setup Guiado da Partida */}
+      <GuidedSetupModal
+        open={setupOpen}
+        controller={controller}
+        session={session}
+        onClose={() => setSetupOpen(false)}
+        onSetBotBrain={(brain) =>
+          applySessionUpdate(controller.setBotBrain(session, brain))
+        }
+        onSetSecretGoal={(key, goal) =>
+          applySessionUpdate(
+            controller.setSecretObjectiveGoal(session, key, goal),
+          )
+        }
+        onStartRoundZero={() =>
+          applySessionUpdate(controller.drawRoundStart(session))
+        }
       />
 
       {/* Navegação Mobile fixa inferior (Android portrait 390x844) */}
