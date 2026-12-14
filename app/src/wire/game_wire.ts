@@ -110,6 +110,22 @@ export const brainPlanWireSchema = z.object({
   createdAtRound: z.number().int().min(1),
 });
 
+export const matchLogEntryWireSchema = z.object({
+  id: z.string().min(1),
+  round: z.number().int().min(1),
+  phase: roundPhaseWireSchema,
+  category: z.enum([
+    'ROUND',
+    'BOT_DIE',
+    'BOT_CARD',
+    'MAP',
+    'COMBAT',
+    'ATREIDES',
+    'SPICE',
+  ]),
+  text: z.string(),
+});
+
 export const atreidesStateWireSchema = z.object({
   prescience: prescienceTripleWireSchema,
   secretObjective: prescienceTripleWireSchema,
@@ -167,6 +183,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(5),
     z.literal(6),
     z.literal(7),
+    z.literal(8),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -204,6 +221,7 @@ export const gameSessionWireSchema = z.object({
   feydEnteredEarly: z.boolean().optional(),
   brainPlan: brainPlanWireSchema.nullable().optional(),
   atreides: atreidesStateWireSchema.optional(),
+  matchLog: z.array(matchLogEntryWireSchema).optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),

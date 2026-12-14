@@ -35,6 +35,7 @@ import {
   setSecretObjectiveGoal,
   slotAtreidesBgToken,
 } from '../logic/atreides_prescience';
+import { previewBotCardExecution } from '../logic/bot_card_executor';
 import {
   getCardDynamicSoloAlerts,
   searchBotCards,
@@ -60,6 +61,7 @@ import {
   getHarkonnenStackingLimit,
   getImperiumBanSpec,
 } from '../logic/imperium_bans';
+import { appendMatchLog } from '../logic/match_log';
 import {
   allocateHarkonnenCasualties,
   calculateReinforcementDiscard,
@@ -130,6 +132,7 @@ import type {
   BotLeaderAvailability,
   BotLeaderSpec,
   BotPlanningCardSpec,
+  CardExecutionPreview,
   CasualtyAllocationResult,
   CombatPowerResult,
   CombatStrip,
@@ -363,6 +366,15 @@ export interface GameController {
     card: BotPlanningCardSpec,
     session: GameSession,
   ): readonly string[];
+  previewBotCardExecution(
+    cardId: string,
+    session: GameSession,
+  ): CardExecutionPreview | null;
+  applyBotCardExecution(
+    cardId: string,
+    session: GameSession,
+  ): Promise<GameSession>;
+  clearMatchLog(session: GameSession): Promise<GameSession>;
   calculateSpecialCombatConversion(
     specialRolls: number,
     namedLeaderStrips: readonly CombatStrip[],
@@ -427,15 +439,28 @@ export function createGameController(
     },
 
     drawRoundStart(session) {
-      return persist(drawRoundStartSetup(session));
+      const drawn = drawRoundStartSetup(session);
+      const hs = drawn.harvestingSectorCard?.harvestingSector ?? '-';
+      const ts = drawn.targetSietchCard?.targetSietch.replace(/_/g, ' ') ?? '-';
+      const logged = appendMatchLog(
+        drawn,
+        'ROUND',
+        `Fase 0: [HS] ${hs} · [TS] ${ts} · +2 cartas ao Reinforcements Deck.`,
+      );
+      return persist(logged);
     },
 
     finishRound(session) {
       const finished = finishRoundAndStartNext(session, nextInt);
-      const next: GameSession = {
+      const withPlan: GameSession = {
         ...finished,
         brainPlan: ensureBrainPlan(finished),
       };
+      const next = appendMatchLog(
+        withPlan,
+        'ROUND',
+        `Round ${session.round} encerrado → Round ${withPlan.round} (Supremacy ${withPlan.supremacy}/10).`,
+      );
       playCue(next, next.supremacy >= 10 ? 'win' : 'apply');
       return persist(next);
     },
@@ -474,7 +499,12 @@ export function createGameController(
     },
 
     rollHarkonnenDie(session) {
-      const next = rollAndRecordHarkonnenDie(session, nextInt);
+      const rolled = rollAndRecordHarkonnenDie(session, nextInt);
+      const next = appendMatchLog(
+        rolled,
+        'BOT_DIE',
+        `Bot rolou Action Die: ${rolled.lastRolledDie ?? '-'}${rolled.lastRollRerolls > 0 ? ` (${rolled.lastRollRerolls} reroll)` : ''}.`,
+      );
       playCue(next, 'dice');
       return persist(next);
     },
@@ -482,7 +512,12 @@ export function createGameController(
     async recordManualDie(session, face) {
       const res = recordManualHarkonnenDie(session, face);
       if (!res.accepted) return res;
-      const saved = await persist(res.session);
+      const logged = appendMatchLog(
+        res.session,
+        'BOT_DIE',
+        `Dado físico Harkonnen registrado: ${face}.`,
+      );
+      const saved = await persist(logged);
       return { accepted: true, session: saved };
     },
 
@@ -547,10 +582,15 @@ export function createGameController(
         ...session,
         config: { ...session.config, botBrain: brain },
       };
-      const next: GameSession = {
+      const withPlan: GameSession = {
         ...updatedConfig,
         brainPlan: ensureBrainPlan(updatedConfig),
       };
+      const next = appendMatchLog(
+        withPlan,
+        'ROUND',
+        `Cérebro do Bot alterado para ${getBotBrainProfile(brain).namePt}.`,
+      );
       playCue(next, 'apply');
       return persist(next);
     },
@@ -599,7 +639,12 @@ export function createGameController(
 
     claimPrescience(session, cardId) {
       const nextAtreides = claimPrescienceCard(session.atreides, cardId);
-      const next: GameSession = { ...session, atreides: nextAtreides };
+      const card = PRESCIENCE_CARDS.find((c) => c.id === cardId);
+      const next = appendMatchLog(
+        { ...session, atreides: nextAtreides },
+        'ATREIDES',
+        `Prescience reivindicada: "${card?.titleEn ?? cardId}" (KH ${nextAtreides.prescience.kwisatzHaderach} · SD ${nextAtreides.prescience.sandDwellers} · JH ${nextAtreides.prescience.jihad}).`,
+      );
       playCue(
         next,
         hasAtreidesSecretObjectiveVictory(nextAtreides) ? 'win' : 'claim',
@@ -648,7 +693,14 @@ export function createGameController(
     },
 
     applySpiceHarvest(session, collectedSpice) {
-      return persist(applySpiceHarvestToSession(session, collectedSpice));
+      const updated = applySpiceHarvestToSession(session, collectedSpice);
+      const logged = appendMatchLog(
+        updated,
+        'SPICE',
+        `Fase 4 Spice Harvesting (${collectedSpice} especiaria): CHOAM ${updated.imperiumLevels.CHOAM} · Guild ${updated.imperiumLevels.SPACING_GUILD} · Landsraad ${updated.imperiumLevels.LANDSRAAD} · Reserva ${updated.spiceReserve}.`,
+      );
+      playCue(logged, 'apply');
+      return persist(logged);
     },
 
     // === FASE 2: MAPA & BOT AUTÔNOMO ===
@@ -683,11 +735,13 @@ export function createGameController(
     },
 
     applyBoardState(session, nextBoard) {
-      playCue(session, 'apply');
-      return persist({
-        ...session,
-        board: nextBoard,
-      });
+      const logged = appendMatchLog(
+        { ...session, board: nextBoard },
+        'MAP',
+        'Jogada do Bot aplicada no Mapa de Arrakis.',
+      );
+      playCue(logged, 'apply');
+      return persist(logged);
     },
 
     resetBoardToSetup(session) {
@@ -741,7 +795,14 @@ export function createGameController(
     },
 
     applyCombatOutcome(session, outcome) {
-      return persist(applyCombatOutcomeToSession(session, outcome));
+      const updated = applyCombatOutcomeToSession(session, outcome);
+      const logged = appendMatchLog(
+        updated,
+        'COMBAT',
+        `Combate sincronizado: ${outcome.context.attackerAreaName} → ${outcome.context.defenderAreaName}${outcome.advanceWinnerIntoTarget ? ' (vencedor avançou)' : ''}.`,
+      );
+      playCue(logged, updated.supremacy >= 10 ? 'win' : 'apply');
+      return persist(logged);
     },
 
     getAtreidesReach(session, fromAreaId) {
@@ -792,6 +853,16 @@ export function createGameController(
       getHarkonnenStackingLimit(session.activeBans),
     searchBotCards,
     getBotCardAlerts: getCardDynamicSoloAlerts,
+    previewBotCardExecution,
+    async applyBotCardExecution(cardId, session) {
+      const preview = previewBotCardExecution(cardId, session);
+      if (!preview) return session;
+      playCue(preview.proposedSession, 'apply');
+      return persist(preview.proposedSession);
+    },
+    clearMatchLog(session) {
+      return persist({ ...session, matchLog: [] });
+    },
     calculateSpecialCombatConversion,
 
     exportSessionJson(session) {

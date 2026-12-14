@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenText,
+  Check,
   ChevronDown,
   ChevronUp,
   Search,
   Sparkles,
+  Wand2,
   X,
 } from 'lucide-react';
 import { BOT_CARD_TAG_LABELS } from '../../../adapters/labels_adapter';
@@ -30,6 +32,7 @@ interface BotCardsCatalogPanelProps {
   readonly onIncrementHawatScheming: () => void;
   readonly onActivateShaddam: () => void;
   readonly onActivateFeyd: () => void;
+  readonly onApplyCardEffect: (cardId: string) => void;
 }
 
 const QUICK_CARD_IDS = [
@@ -77,6 +80,7 @@ export function BotCardsCatalogPanel({
   onIncrementHawatScheming,
   onActivateShaddam,
   onActivateFeyd,
+  onApplyCardEffect,
 }: BotCardsCatalogPanelProps) {
   const [expanded, setExpanded] = useState(true);
   const [query, setQuery] = useState('');
@@ -99,6 +103,14 @@ export function BotCardsCatalogPanel({
 
   const dynamicAlerts = useMemo(
     () => (selectedCard ? controller.getBotCardAlerts(selectedCard, session) : []),
+    [controller, selectedCard, session],
+  );
+
+  const executionPreview = useMemo(
+    () =>
+      selectedCard
+        ? controller.previewBotCardExecution(selectedCard.id, session)
+        : null,
     [controller, selectedCard, session],
   );
 
@@ -327,6 +339,43 @@ export function BotCardsCatalogPanel({
                   &ldquo;{selectedCard.printedTextEn}&rdquo;
                 </p>
               </div>
+
+              {/* Prévia de Auto-Aplicação no Mapa & Sessão */}
+              {executionPreview && executionPreview.canAutoApply && (
+                <div className="rounded-xl border border-emerald-700/60 bg-emerald-950/35 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                      <Wand2 className="h-3.5 w-3.5" />
+                      Auto-Aplicar Efeito no Mapa &amp; Sessão
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onApplyCardEffect(selectedCard.id);
+                        triggerQuickFeedback(
+                          `Efeito de "${selectedCard.nameEn}" aplicado automaticamente no Mapa e salvo no Histórico!`,
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-stone-950 hover:bg-emerald-500"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Aplicar Efeito no Mapa
+                    </button>
+                  </div>
+                  <ul className="space-y-1 text-xs text-emerald-100">
+                    {executionPreview.appliedStepsPt.map((line) => (
+                      <li key={line}>• {line}</li>
+                    ))}
+                  </ul>
+                  {executionPreview.manualFollowUpPt.length > 0 && (
+                    <div className="pt-1 border-t border-emerald-800/50 text-[11px] text-amber-200 space-y-0.5">
+                      {executionPreview.manualFollowUpPt.map((step) => (
+                        <p key={step}>Próximo passo manual: {step}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Ações rápidas integradas ao estado da partida */}
               <div className="flex flex-wrap items-center gap-2 pt-1">

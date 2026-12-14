@@ -16,7 +16,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -65,6 +65,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       atreidesDiceUsed: model.atreides.atreidesDiceUsed,
       awardedBgMilestones: [...model.atreides.awardedBgMilestones],
     },
+    matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
       areas: Object.fromEntries(
         Object.entries(model.board.areas).map(([id, area]) => [
@@ -151,6 +152,7 @@ export function trySessionWireToModel(
     feydEnteredEarly: parsed.feydEnteredEarly ?? false,
     brainPlan: parsed.brainPlan ?? null,
     atreides: parsed.atreides ?? DEFAULT_ATREIDES_STATE,
+    matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
     config: {
       combatEndRule: parsed.config.combatEndRule,

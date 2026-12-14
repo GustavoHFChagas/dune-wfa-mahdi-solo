@@ -20,6 +20,17 @@ export default defineConfig({
       '@diplomat': path.resolve(__dirname, 'src/diplomat'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'icons-vendor': ['lucide-react'],
+          'storage-zod': ['zod', 'idb'],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

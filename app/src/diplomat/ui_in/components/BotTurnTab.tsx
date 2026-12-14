@@ -50,6 +50,7 @@ interface BotTurnTabProps {
   readonly onToggleSpentLeader: (leader: HarkonnenNamedLeader) => void;
   readonly onToggleShaddam: () => void;
   readonly onToggleFeydEarly: () => void;
+  readonly onApplyCardEffect: (cardId: string) => void;
   readonly onOpenMapForDie: (face: ActionDieFace) => void;
 }
 
@@ -71,6 +72,7 @@ export function BotTurnTab({
   onToggleSpentLeader,
   onToggleShaddam,
   onToggleFeydEarly,
+  onApplyCardEffect,
   onOpenMapForDie,
 }: BotTurnTabProps) {
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
@@ -262,6 +264,7 @@ export function BotTurnTab({
         }
         onActivateShaddam={onToggleShaddam}
         onActivateFeyd={onToggleFeydEarly}
+        onApplyCardEffect={onApplyCardEffect}
       />
 
       {/* Dashboard de Named Leaders do Bot (7 Líderes + Combat Strips) */}

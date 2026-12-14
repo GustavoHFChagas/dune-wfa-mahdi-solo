@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ChevronRight,
+  ClipboardCheck,
   Cpu,
   Dices,
   Layers,
@@ -72,6 +73,7 @@ interface RoundTabProps {
   readonly onClaimPrescience: (cardId: PrescienceId) => void;
   readonly onSlotAtreidesBg: () => void;
   readonly onAdjustAtreidesDice: (delta: number) => void;
+  readonly onOpenGuidedSetup: () => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -108,6 +110,7 @@ export function RoundTab({
   onClaimPrescience,
   onSlotAtreidesBg,
   onAdjustAtreidesDice,
+  onOpenGuidedSetup,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -169,16 +172,26 @@ export function RoundTab({
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             {session.phase === 'ROUND_START' && (
-              <button
-                type="button"
-                onClick={onDrawRoundStart}
-                disabled={session.harvestingSectorCard !== null}
-                className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-500 disabled:opacity-40"
-              >
-                {session.harvestingSectorCard
-                  ? 'Cartas Táticas do Round já sorteadas'
-                  : 'Sortear [HS] + [TS] e adicionar +2 Reforços'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onDrawRoundStart}
+                  disabled={session.harvestingSectorCard !== null}
+                  className="min-h-[40px] rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-stone-950 hover:bg-amber-500 disabled:opacity-40"
+                >
+                  {session.harvestingSectorCard
+                    ? 'Cartas Táticas do Round já sorteadas'
+                    : 'Sortear [HS] + [TS] e adicionar +2 Reforços'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenGuidedSetup}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-700/60 bg-stone-900 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-stone-800"
+                >
+                  <ClipboardCheck className="h-4 w-4" />
+                  Setup Guiado
+                </button>
+              </>
             )}
             {session.phase === 'VEHICLE_PLACEMENT_HARVESTERS' && (
               <>

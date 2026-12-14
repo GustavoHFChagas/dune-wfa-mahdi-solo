@@ -394,6 +394,32 @@ export interface BrainPlan {
   readonly createdAtRound: number;
 }
 
+export type MatchLogCategory =
+  | 'ROUND'
+  | 'BOT_DIE'
+  | 'BOT_CARD'
+  | 'MAP'
+  | 'COMBAT'
+  | 'ATREIDES'
+  | 'SPICE';
+
+export interface MatchLogEntry {
+  readonly id: string;
+  readonly round: number;
+  readonly phase: RoundPhase;
+  readonly category: MatchLogCategory;
+  readonly text: string;
+}
+
+export interface CardExecutionPreview {
+  readonly cardId: string;
+  readonly canAutoApply: boolean;
+  readonly summaryPt: string;
+  readonly appliedStepsPt: readonly string[];
+  readonly manualFollowUpPt: readonly string[];
+  readonly proposedSession: GameSession;
+}
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
   readonly soundEnabled: boolean;
@@ -428,6 +454,7 @@ export interface GameSession {
   readonly feydEnteredEarly: boolean;
   readonly brainPlan: BrainPlan | null;
   readonly atreides: AtreidesState;
+  readonly matchLog: readonly MatchLogEntry[];
   readonly board: BoardState;
   readonly config: GameConfig;
 }
