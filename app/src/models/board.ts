@@ -32,14 +32,18 @@ export type AirVehicleType = 'CARRYALL' | 'ORNITHOPTER' | null;
 export interface MapAreaSpec {
   readonly id: string;
   readonly name: string;
+  readonly isNamed?: boolean;
   readonly sector: MapSectorId;
   /** Polo Norte pertence simultaneamente aos 4 setores centrais */
   readonly isAllCentral?: boolean;
   readonly terrain: TerrainType;
-  /** Coordenadas no espaço SVG 1000x700 */
+  /** Coordenadas do centróide no espaço SVG 1000x700 */
   readonly x: number;
   readonly y: number;
+  /** Polígono real traçado da área no espaço SVG 1000x700 */
+  readonly polygon: readonly (readonly [number, number])[];
   readonly neighbors: readonly string[];
+  readonly hasTestingStation?: boolean;
   readonly settlement?: {
     readonly name: string;
     readonly rank: 1 | 2 | 3;

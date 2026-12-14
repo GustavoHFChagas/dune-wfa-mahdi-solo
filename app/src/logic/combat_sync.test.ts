@@ -23,8 +23,8 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
         },
         areas: {
           ...base.board.areas,
-          'imperial-basin': {
-            ...base.board.areas['imperial-basin']!,
+          's5-8': {
+            ...base.board.areas['s5-8']!,
             harkonnenLegion: {
               ...EMPTY_LEGION_COMPOSITION,
               regularUnits: 3,
@@ -51,7 +51,7 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
     const ctx = buildCombatContextFromDecision(session, decision);
     expect(ctx).not.toBeNull();
     expect(ctx?.attackerFaction).toBe('HARKONNEN');
-    expect(ctx?.attackerAreaId).toBe('imperial-basin');
+    expect(ctx?.attackerAreaId).toBe('s5-8');
     expect(ctx?.defenderAreaId).toBe('gara-kulon');
     expect(ctx?.isSietchAttack).toBe(true);
     expect(ctx?.sietchId).toBe('GARA_KULON');
@@ -59,7 +59,7 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
     expect(ctx?.usedOrnithopterAirZone).toBe('AZ_NE_BORDER');
   });
 
-  it('ao avançar Harkonnen após vitória sobre Sietch [TS]: destrói Sietch, soma Rank em Supremacy, sorteia novo [TS], consome Ornithopter e deixa 2 Deployment Tokens no Settlement', () => {
+  it('ao avançar Harkonnen após vitória sobre Sietch [TS]: destrói Sietch, soma Rank em Supremacy, sorteia novo [TS] e consome Ornithopter', () => {
     const base = drawRoundStartSetup(createInitialGameSession(deterministicRng));
     const session = {
       ...base,
@@ -84,8 +84,8 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
         },
         areas: {
           ...base.board.areas,
-          'imperial-basin': {
-            ...base.board.areas['imperial-basin']!,
+          's5-8': {
+            ...base.board.areas['s5-8']!,
             harkonnenLegion: {
               ...EMPTY_LEGION_COMPOSITION,
               regularUnits: 3,
@@ -124,11 +124,33 @@ describe('combat_sync (Integração Bidirecional Mapa ↔ Combate)', () => {
     expect(updated.supremacy).toBe(5);
     expect(updated.targetSietchCard?.targetSietch).not.toBe('GARA_KULON');
     expect(updated.board.airZones.AZ_NE_BORDER).toBeNull();
-    expect(
-      updated.board.areas['imperial-basin']?.harkonnenLegion?.deploymentTokens,
-    ).toBe(2);
+    expect(updated.board.areas['s5-8']?.harkonnenLegion).toBeNull();
     expect(updated.board.areas['gara-kulon']?.harkonnenLegion?.regularUnits).toBe(2);
     expect(updated.board.areas['gara-kulon']?.atreidesLegion).toBeNull();
+
+    // Também garante que ao avançar saindo de um Settlement (arrakeen -> broken-land), deixa 2 Deployment Tokens
+    const fromSettlement = applyCombatOutcomeToSession(session, {
+      context: {
+        attackerFaction: 'HARKONNEN',
+        attackerAreaId: 'arrakeen',
+        attackerAreaName: 'Arrakeen',
+        defenderAreaId: 'broken-land',
+        defenderAreaName: 'Broken Land',
+        isSietchAttack: false,
+        sietchId: null,
+        sietchRank: 1,
+        defendingHarkonnenSettlementRank: 0,
+        usedOrnithopterAirZone: null,
+        initialHarkonnen: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 3 },
+        initialAtreides: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 1 },
+      },
+      finalHarkonnen: { ...EMPTY_LEGION_COMPOSITION, regularUnits: 3 },
+      finalAtreides: EMPTY_LEGION_COMPOSITION,
+      advanceWinnerIntoTarget: true,
+    });
+    expect(
+      fromSettlement.board.areas['arrakeen']?.harkonnenLegion?.deploymentTokens,
+    ).toBe(2);
   });
 
   it('atualiza apenas baixas nas posições atuais quando Harkonnen cessa o ataque sem avançar', () => {

@@ -20,18 +20,21 @@ describe('bot_vehicles (Mahdi Solo Mode Fases 1a e 1b)', () => {
 
   it('1b posiciona Carryall na Air Zone que protege mais Harvesters e Ornithopter para legião a 2 áreas de Sietch', () => {
     const base = createInitialBoardState();
-    // Colocar 2 Harvesters em OUTER_NW (protegidos por AZ_NW_BORDER) e uma legião forte em imperial-basin (2 áreas de gara-kulon!)
+    // Colocar 2 Harvesters em OUTER_NW (protegidos por AZ_NW_BORDER) e uma legião forte em s5-8 (2 áreas de gara-kulon!)
     const board = {
       ...base,
       areas: {
         ...base.areas,
-        'funeral-plain': { ...base.areas['funeral-plain']!, hasHarvester: true },
-        'outer-nw-deep-west': {
-          ...base.areas['outer-nw-deep-west']!,
+        'the-funeral-plain': {
+          ...base.areas['the-funeral-plain']!,
           hasHarvester: true,
         },
-        'imperial-basin': {
-          ...base.areas['imperial-basin']!,
+        's4-5': {
+          ...base.areas['s4-5']!,
+          hasHarvester: true,
+        },
+        's5-8': {
+          ...base.areas['s5-8']!,
           harkonnenLegion: {
             ...EMPTY_LEGION_COMPOSITION,
             regularUnits: 3,

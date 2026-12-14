@@ -17,20 +17,20 @@ describe('player_map_actions (Turno Atreides — Movimento, Sandriding e Alcance
         ...base.board,
         areas: {
           ...base.board.areas,
-          'outer-ne-mid-desert': {
-            ...base.board.areas['outer-ne-mid-desert']!,
+          's1-11': {
+            ...base.board.areas['s1-11']!,
             hasHarvester: true,
           },
         },
       },
     };
 
-    const moved = moveAtreidesLegion(session, 'gara-kulon', 'outer-ne-mid-desert');
+    const moved = moveAtreidesLegion(session, 'gara-kulon', 's1-11');
     expect(moved.board.areas['gara-kulon']?.atreidesLegion).toBeNull();
     expect(
-      moved.board.areas['outer-ne-mid-desert']?.atreidesLegion?.deploymentTokens,
+      moved.board.areas['s1-11']?.atreidesLegion?.deploymentTokens,
     ).toBe(1);
-    expect(moved.board.areas['outer-ne-mid-desert']?.hasHarvester).toBe(false);
+    expect(moved.board.areas['s1-11']?.hasHarvester).toBe(false);
   });
 
   it('detecta destinos alcançáveis via Sandriding através de Wormsigns/Sandworms consecutivos', () => {
@@ -41,25 +41,25 @@ describe('player_map_actions (Turno Atreides — Movimento, Sandriding e Alcance
         ...base.board,
         areas: {
           ...base.board.areas,
-          'outer-ne-mid-desert': {
-            ...base.board.areas['outer-ne-mid-desert']!,
+          's1-11': {
+            ...base.board.areas['s1-11']!,
             hasWormsign: true,
           },
-          'outer-ne-north-desert': {
-            ...base.board.areas['outer-ne-north-desert']!,
+          's1-7': {
+            ...base.board.areas['s1-7']!,
             hasSandworm: true,
           },
         },
       },
     };
 
-    // De gara-kulon -> outer-ne-mid-desert (Wormsign) -> outer-ne-north-desert (Sandworm) -> broken-land / rimwall-west / outer-nw-north-desert!
+    // De gara-kulon -> s1-11 (Wormsign) -> s1-7 (Sandworm) -> s1-5 / s1-8 / s5-6!
     const reach = getAtreidesReachOptions(session.board, 'gara-kulon');
-    expect(reach.adjacentMoveIds).toContain('outer-ne-mid-desert');
-    expect(reach.sandridingMoveIds).toContain('rimwall-west');
-    expect(reach.sandridingMoveIds).toContain('broken-land');
+    expect(reach.adjacentMoveIds).toContain('s1-11');
+    expect(reach.sandridingMoveIds).toContain('s1-5');
+    expect(reach.sandridingMoveIds).toContain('s5-6');
     // Não pode terminar movimento em cima de área com Sandworm
-    expect(reach.sandridingMoveIds).not.toContain('outer-ne-north-desert');
+    expect(reach.sandridingMoveIds).not.toContain('s1-7');
   });
 
   it('identifica Settlement Harkonnen adjacente como alvo atacável', () => {

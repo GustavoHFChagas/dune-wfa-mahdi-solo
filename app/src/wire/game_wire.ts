@@ -108,7 +108,12 @@ export const boardStateWireSchema = z.object({
 });
 
 export const gameSessionWireSchema = z.object({
-  schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  schemaVersion: z.union([
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+  ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
   phase: roundPhaseWireSchema,

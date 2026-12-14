@@ -34,7 +34,7 @@ import {
   HarvesterIcon,
   OrnithopterIcon,
 } from '../components/DuneIcons';
-import { ArrakisSvgMap } from './ArrakisSvgMap';
+import { ArrakisSvgMap, type MapColorMode } from './ArrakisSvgMap';
 
 interface MapTabProps {
   readonly controller: GameController;
@@ -116,9 +116,11 @@ export function MapTab({
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
   const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [colorMode, setColorMode] = useState<MapColorMode>('TERRAIN');
 
   const areas = controller.getMapAreas();
   const airZones = controller.getMapAirZones();
+  const impassableBorders = controller.getMapImpassableBorders();
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const selectedSpec = selectedAreaId
     ? areas.find((a) => a.id === selectedAreaId) ?? null
@@ -166,12 +168,36 @@ export function MapTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-amber-400">
             <Cpu className="h-5 w-5" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider">
-              Bot Autônomo (Grafo de Arrakis)
+            <h2 className="text-sm font-semibold dune-title">
+              Bot Autônomo · Mapa Real (101 Áreas)
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-lg border border-stone-700 bg-stone-950 p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setColorMode('TERRAIN')}
+                className={`rounded-md px-2 py-1 transition ${
+                  colorMode === 'TERRAIN'
+                    ? 'bg-amber-600 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                Terreno
+              </button>
+              <button
+                type="button"
+                onClick={() => setColorMode('SECTOR')}
+                className={`rounded-md px-2 py-1 transition ${
+                  colorMode === 'SECTOR'
+                    ? 'bg-amber-600 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                Setores
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setZoomPercent((z) => Math.max(100, z - 35))}
@@ -330,16 +356,18 @@ export function MapTab({
         )}
       </section>
 
-      {/* Mapa Interativo SVG */}
+      {/* Mapa Interativo SVG (101 Áreas Reais com Polígonos e Texturas) */}
       <ArrakisSvgMap
         areas={areas}
         airZones={airZones}
+        impassableBorders={impassableBorders}
         board={previewDecision ? previewDecision.proposedBoardState : session.board}
         destroyedSietches={session.destroyedSietches}
         targetSietchId={session.targetSietchCard?.targetSietch ?? null}
         selectedAreaId={selectedAreaId}
         previewDecision={previewDecision}
         zoomPercent={zoomPercent}
+        colorMode={colorMode}
         onSelectArea={setSelectedAreaId}
         onCycleAirZone={handleCycleAirZone}
       />
@@ -347,19 +375,25 @@ export function MapTab({
       {/* Legenda compacta */}
       <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-400 px-1">
         <span className="inline-flex items-center gap-1">
-          <span className="h-3 w-3 rounded-full bg-[#b4782a]" /> Deep Desert
+          <span className="h-3 w-3 rounded-full bg-[#96652b]" /> Deep Desert
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-3 w-3 rounded-full bg-[#d6a456]" /> Desert
+          <span className="h-3 w-3 rounded-full bg-[#bb8e4e]" /> Desert
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-3 w-3 rounded-full bg-[#d9d3be]" /> Minor Erg
+          <span className="h-3 w-3 rounded-full bg-[#cab57a]" /> Minor Erg
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-3 w-3 rounded-full bg-[#78716c]" /> Mountain
+          <span className="h-3 w-3 rounded-full bg-[#564738]" /> Mountain
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-3 w-3 rounded-full bg-[#84a05a]" /> Plateau
+          <span className="h-3 w-3 rounded-full bg-[#92582b]" /> Plateau
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-1.5 w-4 rounded-full bg-red-600 border border-stone-200" /> Muro Intransponível
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-sky-400 border border-stone-900" /> Testing Station
         </span>
         <span className="text-amber-300 font-semibold">
           H# = CP Harkonnen · A# = CP Atreides · C = Carryall · O = Ornithopter
@@ -381,6 +415,7 @@ export function MapTab({
                   ? ` · Settlement Rank ${selectedSpec.settlement.rank}`
                   : ''}
                 {selectedSpec.sietchId ? ` · Sietch (${selectedSpec.sietchId})` : ''}
+                {selectedSpec.hasTestingStation ? ' · Ecological Testing Station' : ''}
               </p>
             </div>
 

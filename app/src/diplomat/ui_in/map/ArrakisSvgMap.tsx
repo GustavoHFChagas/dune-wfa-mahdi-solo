@@ -1,41 +1,71 @@
+import { useMemo } from 'react';
 import type {
   AirZoneId,
   AirZoneSpec,
   BoardState,
   BotAutonomousDecision,
   MapAreaSpec,
+  MapSectorId,
   TerrainType,
 } from '../../../models/board';
 import type { LegionComposition, SietchId } from '../../../models/game';
+import {
+  TERRAIN_TEX_SIZE,
+  getTerrainTextures,
+  type TerrainTexKey,
+} from './mapTextures';
+
+export type MapColorMode = 'TERRAIN' | 'SECTOR';
 
 interface ArrakisSvgMapProps {
   readonly areas: readonly MapAreaSpec[];
   readonly airZones: readonly AirZoneSpec[];
+  readonly impassableBorders: readonly (readonly [string, string])[];
   readonly board: BoardState;
   readonly destroyedSietches: readonly SietchId[];
   readonly targetSietchId: SietchId | null;
   readonly selectedAreaId: string | null;
   readonly previewDecision: BotAutonomousDecision | null;
   readonly zoomPercent: number;
+  readonly colorMode: MapColorMode;
   readonly onSelectArea: (areaId: string) => void;
   readonly onCycleAirZone: (airZoneId: AirZoneId) => void;
 }
 
-const TERRAIN_FILL: Record<TerrainType, string> = {
-  DEEP_DESERT: '#b4782a',
-  DESERT: '#d6a456',
-  MINOR_ERG: '#d9d3be',
-  MOUNTAIN: '#78716c',
-  PLATEAU: '#84a05a',
+const TERRAIN_FALLBACK_FILL: Record<TerrainType, string> = {
+  DEEP_DESERT: '#96652b',
+  DESERT: '#bb8e4e',
+  MINOR_ERG: '#cab57a',
+  MOUNTAIN: '#564738',
+  PLATEAU: '#92582b',
 };
 
-const TERRAIN_STROKE: Record<TerrainType, string> = {
-  DEEP_DESERT: '#784a12',
-  DESERT: '#926524',
-  MINOR_ERG: '#a89f81',
-  MOUNTAIN: '#44403c',
-  PLATEAU: '#4d612e',
+const SECTOR_FILL: Record<MapSectorId, string> = {
+  OUTER_NE: '#9e533c',
+  OUTER_SE: '#a87435',
+  OUTER_SW: '#998734',
+  OUTER_NW: '#668242',
+  CENTRAL_NE: '#407c6b',
+  CENTRAL_SE: '#3e6a8b',
+  CENTRAL_SW: '#5e568a',
+  CENTRAL_NW: '#874c74',
 };
+
+function getTerrainTexKey(area: MapAreaSpec): TerrainTexKey {
+  if (area.id === 'north-pole') return 'pole';
+  switch (area.terrain) {
+    case 'DEEP_DESERT':
+      return 'deep';
+    case 'DESERT':
+      return 'desert';
+    case 'MINOR_ERG':
+      return 'erg';
+    case 'PLATEAU':
+      return 'plateau';
+    case 'MOUNTAIN':
+      return 'mountain';
+  }
+}
 
 function getQuickCombatPower(legion: LegionComposition | null): number {
   if (!legion) return 0;
@@ -49,40 +79,171 @@ function getQuickCombatPower(legion: LegionComposition | null): number {
   );
 }
 
+function toPolygonPath(poly: readonly (readonly [number, number])[]): string {
+  if (poly.length === 0) return '';
+  return `M${poly.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L')} Z`;
+}
+
+function distToPolygon(
+  p: readonly [number, number],
+  poly: readonly (readonly [number, number])[],
+): number {
+  let min = Infinity;
+  for (let i = 0; i < poly.length - 1; i += 1) {
+    const a = poly[i]!;
+    const b = poly[i + 1]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(
+      0,
+      Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2),
+    );
+    const d = Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+    if (d < min) min = d;
+  }
+  return min;
+}
+
+function densifyPolygon(
+  poly: readonly (readonly [number, number])[],
+  step = 9,
+): readonly (readonly [number, number])[] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < poly.length - 1; i += 1) {
+    const a = poly[i]!;
+    const b = poly[i + 1]!;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const k = Math.max(1, Math.ceil(length / step));
+    for (let j = 0; j < k; j += 1) {
+      out.push([
+        a[0] + ((b[0] - a[0]) * j) / k,
+        a[1] + ((b[1] - a[1]) * j) / k,
+      ]);
+    }
+  }
+  if (poly.length > 0) {
+    const last = poly[poly.length - 1]!;
+    out.push([last[0], last[1]]);
+  }
+  return out;
+}
+
+function traceSharedBorder(
+  polyA: readonly (readonly [number, number])[],
+  polyB: readonly (readonly [number, number])[],
+): string | null {
+  const dense = densifyPolygon(polyA).slice(0, -1);
+  const n = dense.length;
+  if (n < 2) return null;
+  const near = dense.map((p) => distToPolygon(p, polyB) < 12);
+  let bestStart = -1;
+  let bestLen = 0;
+  for (let s = 0; s < n; s += 1) {
+    if (!near[s] || (near[(s - 1 + n) % n] && bestStart !== -1)) continue;
+    let len = 0;
+    while (len < n && near[(s + len) % n]) len += 1;
+    if (len > bestLen) {
+      bestLen = len;
+      bestStart = s;
+    }
+  }
+  if (bestLen < 3) return null;
+  const pts: (readonly [number, number])[] = [];
+  for (let i = 0; i < bestLen; i += 1) {
+    pts.push(dense[(bestStart + i) % n]!);
+  }
+  return `M${pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L')}`;
+}
+
+function traceClosestMark(
+  polyA: readonly (readonly [number, number])[],
+  polyB: readonly (readonly [number, number])[],
+): string | null {
+  let best: [readonly [number, number], readonly [number, number]] | null = null;
+  let bestDist = Infinity;
+  for (const p of polyA) {
+    for (const q of polyB) {
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (d < bestDist) {
+        bestDist = d;
+        best = [p, q];
+      }
+    }
+  }
+  if (!best || bestDist > 26) return null;
+  const mx = (best[0][0] + best[1][0]) / 2;
+  const my = (best[0][1] + best[1][1]) / 2;
+  const dx = best[1][0] - best[0][0];
+  const dy = best[1][1] - best[0][1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = (-dy / len) * 9;
+  const uy = (dx / len) * 9;
+  return `M${(mx + ux).toFixed(1)},${(my + uy).toFixed(1)} L${(mx - ux).toFixed(1)},${(my - uy).toFixed(1)}`;
+}
+
+function shortAreaLabel(area: MapAreaSpec): string {
+  if (area.id === 'shield-wall-ne' || area.id === 'shield-wall-nw') {
+    return 'Shield Wall';
+  }
+  if (area.name.length <= 16) return area.name;
+  return area.name
+    .replace('The ', '')
+    .replace(' of the ', ' ')
+    .replace(' in the ', ' ');
+}
+
 export function ArrakisSvgMap({
   areas,
   airZones,
+  impassableBorders,
   board,
   destroyedSietches,
   targetSietchId,
   selectedAreaId,
   previewDecision,
   zoomPercent,
+  colorMode,
   onSelectArea,
   onCycleAirZone,
 }: ArrakisSvgMapProps) {
-  const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
+  const textures = useMemo(() => getTerrainTextures(), []);
+
+  const geometry = useMemo(() => {
+    const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
+    const cells = areas.map((area) => {
+      const texKey = getTerrainTexKey(area);
+      const elevated =
+        texKey === 'mountain' || texKey === 'plateau' || texKey === 'pole';
+      return {
+        area,
+        d: toPolygonPath(area.polygon),
+        texKey,
+        elevated,
+      };
+    });
+
+    const impassablePaths = impassableBorders
+      .map(([aId, bId]) => {
+        const a = areaById[aId];
+        const b = areaById[bId];
+        if (!a || !b) return null;
+        const d =
+          traceSharedBorder(a.polygon, b.polygon) ??
+          traceSharedBorder(b.polygon, a.polygon) ??
+          traceClosestMark(a.polygon, b.polygon);
+        return d ? { key: `${aId}--${bId}`, d } : null;
+      })
+      .filter((x): x is { key: string; d: string } => x !== null);
+
+    return { areaById, cells, impassablePaths };
+  }, [areas, impassableBorders]);
+
   const highlightedAreas = new Set(previewDecision?.highlightedAreaIds ?? []);
   const highlightedZones = new Set(previewDecision?.highlightedAirZoneIds ?? []);
 
-  // Arestas únicas (evita desenhar cada linha 2 vezes)
-  const edges: { readonly from: MapAreaSpec; readonly to: MapAreaSpec; readonly key: string }[] = [];
-  const seenEdges = new Set<string>();
-  for (const area of areas) {
-    for (const neighborId of area.neighbors) {
-      const pairKey =
-        area.id < neighborId ? `${area.id}--${neighborId}` : `${neighborId}--${area.id}`;
-      if (seenEdges.has(pairKey)) continue;
-      seenEdges.add(pairKey);
-      const target = areaById[neighborId];
-      if (target) {
-        edges.push({ from: area, to: target, key: pairKey });
-      }
-    }
-  }
-
   return (
-    <div className="w-full overflow-auto rounded-2xl border border-amber-900/50 bg-[#18110a] shadow-inner">
+    <div className="w-full overflow-auto rounded-2xl border border-amber-900/60 bg-[#140d07] shadow-inner">
       <div
         style={{
           width: `${zoomPercent}%`,
@@ -96,11 +257,57 @@ export function ArrakisSvgMap({
           aria-label="Mapa interativo de Arrakis"
         >
           <defs>
-            <radialGradient id="arrakis-sand-bg" cx="47%" cy="62%" r="65%">
-              <stop offset="0%" stopColor="#2c1e10" />
-              <stop offset="60%" stopColor="#20150b" />
-              <stop offset="100%" stopColor="#140d07" />
-            </radialGradient>
+            {/* Padrões procedurais de relevo de Arrakis */}
+            {(['desert', 'deep', 'erg', 'plateau', 'mountain', 'pole'] as const).map(
+              (key) => {
+                const href = textures[key];
+                if (!href) return null;
+                return (
+                  <pattern
+                    key={key}
+                    id={`arrakis-tex-${key}`}
+                    patternUnits="userSpaceOnUse"
+                    width={TERRAIN_TEX_SIZE}
+                    height={TERRAIN_TEX_SIZE}
+                  >
+                    <image
+                      href={href}
+                      width={TERRAIN_TEX_SIZE}
+                      height={TERRAIN_TEX_SIZE}
+                      preserveAspectRatio="none"
+                    />
+                  </pattern>
+                );
+              },
+            )}
+
+            {/* Ondas sutis de areia profunda para identificar Deep Desert de relance */}
+            <pattern
+              id="deep-desert-ripples"
+              patternUnits="userSpaceOnUse"
+              width="28"
+              height="14"
+            >
+              <path
+                d="M0 7 Q7 3 14 7 T28 7"
+                fill="none"
+                stroke="#3b1f07"
+                strokeOpacity="0.28"
+                strokeWidth="1.2"
+              />
+            </pattern>
+
+            {/* Sombra projetada para Montanhas, Platôs e Polo Norte */}
+            <filter id="elevated-shadow" x="-5%" y="-5%" width="112%" height="112%">
+              <feDropShadow
+                dx="1.5"
+                dy="2.2"
+                stdDeviation="1.8"
+                floodColor="#0c0704"
+                floodOpacity="0.45"
+              />
+            </filter>
+
             <marker
               id="arrow-move"
               viewBox="0 0 10 10"
@@ -136,53 +343,454 @@ export function ArrakisSvgMap({
             </marker>
           </defs>
 
-          {/* Fundo desértico */}
-          <rect x="0" y="0" width="1000" height="700" fill="url(#arrakis-sand-bg)" />
+          {/* Fundo de base */}
+          <rect x="0" y="0" width="1000" height="700" fill="#181009" />
 
-          {/* Linhas de divisão dos 8 Setores (idênticas ao DuneMapToolv9Atreides) */}
-          <line x1="473" y1="0" x2="473" y2="700" stroke="#0c0a09" strokeWidth="4" strokeOpacity="0.85" />
-          <line x1="0" y1="432" x2="1000" y2="432" stroke="#0c0a09" strokeWidth="4" strokeOpacity="0.85" />
-          <circle
-            cx="473"
-            cy="432"
-            r="268"
-            fill="none"
-            stroke="#0c0a09"
-            strokeWidth="4"
-            strokeOpacity="0.85"
-          />
+          {/* Camada 1: Terrenos baixos (Deserto, Deep Desert, Minor Erg) */}
+          <g>
+            {geometry.cells
+              .filter((c) => !c.elevated)
+              .map(({ area, d, texKey }) => {
+                const fill =
+                  colorMode === 'SECTOR'
+                    ? SECTOR_FILL[area.sector]
+                    : textures[texKey]
+                      ? `url(#arrakis-tex-${texKey})`
+                      : TERRAIN_FALLBACK_FILL[area.terrain];
+                const isSelected = selectedAreaId === area.id;
+                const isHighlighted = highlightedAreas.has(area.id);
+                return (
+                  <g
+                    key={area.id}
+                    onClick={() => onSelectArea(area.id)}
+                    className="cursor-pointer"
+                  >
+                    <path
+                      d={d}
+                      fill={fill}
+                      stroke={
+                        isSelected
+                          ? '#fef08a'
+                          : isHighlighted
+                            ? '#fbbf24'
+                            : '#2a1d11'
+                      }
+                      strokeWidth={isSelected ? 2.8 : isHighlighted ? 2.4 : 1.05}
+                    />
+                    {area.terrain === 'DEEP_DESERT' && colorMode === 'TERRAIN' && (
+                      <path
+                        d={d}
+                        fill="url(#deep-desert-ripples)"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {isHighlighted && (
+                      <path
+                        d={d}
+                        fill="#f59e0b"
+                        fillOpacity="0.22"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {isSelected && (
+                      <path
+                        d={d}
+                        fill="#fef08a"
+                        fillOpacity="0.18"
+                        pointerEvents="none"
+                      />
+                    )}
+                    <title>{area.name}</title>
+                  </g>
+                );
+              })}
+          </g>
 
-          {/* Rótulos sutis de quadrantes externos */}
-          <text x="20" y="26" fill="#d97706" fillOpacity="0.45" fontSize="13" fontWeight="700">
-            OUTER NW
-          </text>
-          <text x="905" y="26" fill="#d97706" fillOpacity="0.45" fontSize="13" fontWeight="700">
-            OUTER NE
-          </text>
-          <text x="20" y="688" fill="#d97706" fillOpacity="0.45" fontSize="13" fontWeight="700">
-            OUTER SW
-          </text>
-          <text x="905" y="688" fill="#d97706" fillOpacity="0.45" fontSize="13" fontWeight="700">
-            OUTER SE
-          </text>
+          {/* Camada 2: Terrenos elevados (Montanhas, Platôs, Polo Norte) com sombra de relevo */}
+          <g filter="url(#elevated-shadow)">
+            {geometry.cells
+              .filter((c) => c.elevated)
+              .map(({ area, d, texKey }) => {
+                const fill =
+                  colorMode === 'SECTOR'
+                    ? area.id === 'north-pole'
+                      ? '#7a7468'
+                      : SECTOR_FILL[area.sector]
+                    : textures[texKey]
+                      ? `url(#arrakis-tex-${texKey})`
+                      : area.id === 'north-pole'
+                        ? '#858075'
+                        : TERRAIN_FALLBACK_FILL[area.terrain];
+                const isSelected = selectedAreaId === area.id;
+                const isHighlighted = highlightedAreas.has(area.id);
+                return (
+                  <g
+                    key={area.id}
+                    onClick={() => onSelectArea(area.id)}
+                    className="cursor-pointer"
+                  >
+                    <path
+                      d={d}
+                      fill={fill}
+                      stroke={
+                        isSelected
+                          ? '#fef08a'
+                          : isHighlighted
+                            ? '#fbbf24'
+                            : '#1c120a'
+                      }
+                      strokeWidth={isSelected ? 2.8 : isHighlighted ? 2.4 : 1.15}
+                    />
+                    {isHighlighted && (
+                      <path
+                        d={d}
+                        fill="#f59e0b"
+                        fillOpacity="0.24"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {isSelected && (
+                      <path
+                        d={d}
+                        fill="#fef08a"
+                        fillOpacity="0.2"
+                        pointerEvents="none"
+                      />
+                    )}
+                    <title>{area.name}</title>
+                  </g>
+                );
+              })}
+          </g>
 
-          {/* Arestas do grafo */}
-          <g stroke="#a88b63" strokeOpacity="0.28" strokeWidth="1.6">
-            {edges.map((edge) => (
-              <line
-                key={edge.key}
-                x1={edge.from.x}
-                y1={edge.from.y}
-                x2={edge.to.x}
-                y2={edge.to.y}
-              />
+          {/* Camada 3: Linhas principais dos 8 Setores (eixo polar) */}
+          <g pointerEvents="none" opacity="0.55">
+            <line
+              x1="473"
+              y1="0"
+              x2="473"
+              y2="700"
+              stroke="#0c0805"
+              strokeWidth="2.4"
+            />
+            <line
+              x1="0"
+              y1="432"
+              x2="1000"
+              y2="432"
+              stroke="#0c0805"
+              strokeWidth="2.4"
+            />
+          </g>
+
+          {/* Camada 4: 11 Muros Vermelhos Intransponíveis (falésias reais) */}
+          <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {geometry.impassablePaths.map((wall) => (
+              <g key={wall.key}>
+                <path d={wall.d} stroke="#faf5eb" strokeWidth="6.2" strokeOpacity="0.9" />
+                <path d={wall.d} stroke="#b91c1c" strokeWidth="3.4" />
+              </g>
             ))}
           </g>
 
-          {/* Setas da Decisão Autônoma do Bot */}
+          {/* Camada 5: Símbolos fixos do tabuleiro (Settlements, Sietches, Testing Stations, Rótulos) */}
+          <g pointerEvents="none">
+            {areas.map((area) => {
+              const state = board.areas[area.id];
+              const isSietchDestroyed =
+                area.sietchId !== undefined &&
+                destroyedSietches.includes(area.sietchId);
+              const isTargetSietch =
+                area.sietchId !== undefined &&
+                area.sietchId === targetSietchId &&
+                !isSietchDestroyed;
+              const isSettlementDestroyed = Boolean(state?.settlementDestroyed);
+
+              return (
+                <g key={`landmark-${area.id}`}>
+                  {/* Target Sietch halo pulsante */}
+                  {isTargetSietch && (
+                    <circle
+                      cx={area.x}
+                      cy={area.y}
+                      r="20"
+                      fill="none"
+                      stroke="#ef4444"
+                      strokeWidth="3"
+                      strokeDasharray="5 3"
+                    />
+                  )}
+
+                  {/* Ecological Testing Station */}
+                  {area.hasTestingStation && (
+                    <g transform={`translate(${area.x + 12}, ${area.y - 12})`}>
+                      <circle
+                        r="5.5"
+                        fill="#0f172a"
+                        stroke="#38bdf8"
+                        strokeWidth="1.2"
+                      />
+                      <circle r="2" fill="#38bdf8" />
+                    </g>
+                  )}
+
+                  {/* Settlement Harkonnen (fortaleza com Rank 1/2/3) */}
+                  {area.settlement && (
+                    <g transform={`translate(${area.x}, ${area.y - 13})`}>
+                      <rect
+                        x="-9"
+                        y="-7"
+                        width="18"
+                        height="13"
+                        rx="2.5"
+                        fill={isSettlementDestroyed ? '#292524' : '#7f1d1d'}
+                        stroke={isSettlementDestroyed ? '#78716c' : '#fca5a5'}
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="3"
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="800"
+                        fill={isSettlementDestroyed ? '#a8a29e' : '#fef2f2'}
+                      >
+                        {isSettlementDestroyed ? '✕' : area.settlement.rank}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Sietch Atreides (domo verde) */}
+                  {area.sietchId && (
+                    <g transform={`translate(${area.x}, ${area.y - 12})`}>
+                      <path
+                        d="M -9 5 A 9 9 0 0 1 9 5 Z"
+                        fill={isSietchDestroyed ? '#292524' : '#065f46'}
+                        stroke={
+                          isTargetSietch
+                            ? '#fca5a5'
+                            : isSietchDestroyed
+                              ? '#78716c'
+                              : '#6ee7b7'
+                        }
+                        strokeWidth="1.3"
+                      />
+                      <text
+                        x="0"
+                        y="3.5"
+                        textAnchor="middle"
+                        fontSize="7.5"
+                        fontWeight="800"
+                        fill={isSietchDestroyed ? '#a8a29e' : '#ecfdf5'}
+                      >
+                        {isSietchDestroyed ? '✕' : state?.sietchRank ?? 1}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Rótulo para áreas nomeadas */}
+                  {area.isNamed && (
+                    <text
+                      x={area.x}
+                      y={
+                        area.y +
+                        (area.settlement || area.sietchId ? 17 : 11)
+                      }
+                      textAnchor="middle"
+                      fontSize="8.2"
+                      fontWeight="700"
+                      fill="#fef3c7"
+                      stroke="#140c06"
+                      strokeWidth="2.6"
+                      paintOrder="stroke"
+                    >
+                      {shortAreaLabel(area)}
+                    </text>
+                  )}
+
+                  {/* Pequeno ponto central em áreas sem nome para indicar clicabilidade */}
+                  {!area.isNamed && (
+                    <circle
+                      cx={area.x}
+                      cy={area.y}
+                      r="1.8"
+                      fill="#1c120a"
+                      fillOpacity="0.45"
+                    />
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Camada 6: Peças dinâmicas (Legiões Harkonnen/Atreides, Harvesters, Wormsigns, Sandworms) */}
+          <g pointerEvents="none">
+            {areas.map((area) => {
+              const state = board.areas[area.id];
+              if (!state) return null;
+              const harkCp = getQuickCombatPower(state.harkonnenLegion);
+              const atrCp = getQuickCombatPower(state.atreidesLegion);
+
+              return (
+                <g key={`pieces-${area.id}`}>
+                  {/* Legião Harkonnen */}
+                  {harkCp > 0 && (
+                    <g transform={`translate(${area.x - (atrCp > 0 ? 12 : 0)}, ${area.y + 1})`}>
+                      <rect
+                        x="-11"
+                        y="-7"
+                        width="22"
+                        height="13"
+                        rx="4"
+                        fill="#991b1b"
+                        stroke="#fecaca"
+                        strokeWidth="1.1"
+                      />
+                      <text
+                        x="0"
+                        y="2.5"
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="800"
+                        fill="#ffffff"
+                      >
+                        H{harkCp}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Legião Atreides */}
+                  {atrCp > 0 && (
+                    <g transform={`translate(${area.x + (harkCp > 0 ? 12 : 0)}, ${area.y + 1})`}>
+                      <rect
+                        x="-11"
+                        y="-7"
+                        width="22"
+                        height="13"
+                        rx="4"
+                        fill="#047857"
+                        stroke="#a7f3d0"
+                        strokeWidth="1.1"
+                      />
+                      <text
+                        x="0"
+                        y="2.5"
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="800"
+                        fill="#ffffff"
+                      >
+                        A{atrCp}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Harvester */}
+                  {state.hasHarvester && (
+                    <g transform={`translate(${area.x - 13}, ${area.y - 10})`}>
+                      <circle
+                        r="6.5"
+                        fill="#d97706"
+                        stroke="#fef3c7"
+                        strokeWidth="1.1"
+                      />
+                      <text
+                        x="0"
+                        y="2.8"
+                        textAnchor="middle"
+                        fontSize="7.5"
+                        fontWeight="900"
+                        fill="#1c1917"
+                      >
+                        H
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Wormsign / Sandworm */}
+                  {(state.hasWormsign || state.hasSandworm) && (
+                    <g transform={`translate(${area.x + 13}, ${area.y - 10})`}>
+                      <circle
+                        r="6.5"
+                        fill={state.hasSandworm ? '#7c2d12' : '#854d0e'}
+                        stroke="#fde047"
+                        strokeWidth="1.1"
+                      />
+                      <text
+                        x="0"
+                        y="2.8"
+                        textAnchor="middle"
+                        fontSize="7.5"
+                        fontWeight="900"
+                        fill="#fef9c3"
+                      >
+                        {state.hasSandworm ? 'S' : 'W'}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Camada 7: 8 Air Zones reais (clicáveis para alternar Carryall / Ornithopter) */}
+          <g>
+            {airZones.map((az) => {
+              const vehicle = board.airZones[az.id];
+              const isHighlighted = highlightedZones.has(az.id);
+              return (
+                <g
+                  key={az.id}
+                  onClick={() => onCycleAirZone(az.id)}
+                  className="cursor-pointer"
+                >
+                  <circle
+                    cx={az.x}
+                    cy={az.y}
+                    r="15"
+                    fill={
+                      vehicle === 'CARRYALL'
+                        ? '#1e3a8a'
+                        : vehicle === 'ORNITHOPTER'
+                          ? '#0369a1'
+                          : '#1d4ed8'
+                    }
+                    fillOpacity={vehicle ? 0.96 : 0.85}
+                    stroke={
+                      isHighlighted
+                        ? '#fbbf24'
+                        : vehicle
+                          ? '#e0f2fe'
+                          : '#dbeafe'
+                    }
+                    strokeWidth={isHighlighted ? 3 : 2}
+                  />
+                  <text
+                    x={az.x}
+                    y={az.y + 3.5}
+                    textAnchor="middle"
+                    fontSize={vehicle ? '11' : '8'}
+                    fontWeight="800"
+                    fill="#ffffff"
+                  >
+                    {vehicle === 'CARRYALL'
+                      ? 'C'
+                      : vehicle === 'ORNITHOPTER'
+                        ? 'O'
+                        : 'AZ'}
+                  </text>
+                  <title>
+                    {az.name} ({vehicle ?? 'Vazia'}) — clique para alternar Carryall / Ornithopter
+                  </title>
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Camada 8: Setas de Decisão Autônoma do Bot */}
           {previewDecision?.arrows.map((arrow, idx) => {
-            const from = areaById[arrow.fromAreaId];
-            const to = areaById[arrow.toAreaId];
+            const from = geometry.areaById[arrow.fromAreaId];
+            const to = geometry.areaById[arrow.toAreaId];
             if (!from || !to) return null;
             const isAttack =
               previewDecision.kind === 'ATTACK_SIETCH' ||
@@ -201,14 +809,26 @@ export function ArrakisSvgMap({
             const midY = (from.y + to.y) / 2;
 
             return (
-              <g key={`${arrow.fromAreaId}-${arrow.toAreaId}-${idx}`}>
+              <g
+                key={`${arrow.fromAreaId}-${arrow.toAreaId}-${idx}`}
+                pointerEvents="none"
+              >
+                <line
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  stroke="#140c06"
+                  strokeWidth="6.5"
+                  strokeOpacity="0.65"
+                />
                 <line
                   x1={from.x}
                   y1={from.y}
                   x2={to.x}
                   y2={to.y}
                   stroke={strokeColor}
-                  strokeWidth="4.5"
+                  strokeWidth="3.8"
                   strokeDasharray={arrow.usedOrnithopter ? '8 5' : undefined}
                   markerEnd={markerEnd}
                 />
@@ -228,7 +848,7 @@ export function ArrakisSvgMap({
                       x="0"
                       y="3"
                       textAnchor="middle"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="700"
                       fill={strokeColor}
                     >
@@ -236,264 +856,6 @@ export function ArrakisSvgMap({
                     </text>
                   </g>
                 )}
-              </g>
-            );
-          })}
-
-          {/* 52 Áreas de Arrakis */}
-          {areas.map((area) => {
-            const state = board.areas[area.id];
-            const harkCp = getQuickCombatPower(state?.harkonnenLegion ?? null);
-            const atrCp = getQuickCombatPower(state?.atreidesLegion ?? null);
-            const isSelected = selectedAreaId === area.id;
-            const isHighlighted = highlightedAreas.has(area.id);
-            const isTargetSietch =
-              area.sietchId !== undefined && area.sietchId === targetSietchId;
-            const isDestroyedSietch =
-              area.sietchId !== undefined &&
-              destroyedSietches.includes(area.sietchId);
-
-            return (
-              <g
-                key={area.id}
-                transform={`translate(${area.x}, ${area.y})`}
-                onClick={() => onSelectArea(area.id)}
-                className="cursor-pointer"
-              >
-                {/* Halo de destaque */}
-                {(isSelected || isHighlighted || isTargetSietch) && (
-                  <circle
-                    r={isSelected ? 27 : 25}
-                    fill="none"
-                    stroke={
-                      isTargetSietch
-                        ? '#ef4444'
-                        : isSelected
-                          ? '#f59e0b'
-                          : '#38bdf8'
-                    }
-                    strokeWidth={isSelected ? 3.2 : 2.5}
-                    strokeDasharray={isTargetSietch && !isSelected ? '5 3' : undefined}
-                  />
-                )}
-
-                {/* Nó principal da área */}
-                <circle
-                  r="19"
-                  fill={TERRAIN_FILL[area.terrain]}
-                  stroke={TERRAIN_STROKE[area.terrain]}
-                  strokeWidth="2.2"
-                />
-
-                {/* Ícone de Settlement Harkonnen (Hexágono Rosa) */}
-                {area.settlement && !state?.settlementDestroyed && (
-                  <g transform="translate(0, -1)">
-                    <polygon
-                      points="0,-10 9,-5 9,5 0,10 -9,5 -9,-5"
-                      fill="#be185d"
-                      stroke="#fbcfe8"
-                      strokeWidth="1.2"
-                    />
-                    <text
-                      x="0"
-                      y="3.5"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight="800"
-                      fill="#fff"
-                    >
-                      {area.settlement.rank === 3
-                        ? 'III'
-                        : area.settlement.rank === 2
-                          ? 'II'
-                          : 'I'}
-                    </text>
-                  </g>
-                )}
-
-                {/* Ícone de Sietch Atreides (Triângulo Verde) */}
-                {area.sietchId && (
-                  <g transform="translate(0, -1)">
-                    <polygon
-                      points="0,-11 10,8 -10,8"
-                      fill={isDestroyedSietch ? '#44403c' : '#15803d'}
-                      stroke={isDestroyedSietch ? '#78716c' : '#bbf7d0'}
-                      strokeWidth="1.3"
-                    />
-                    <text
-                      x="0"
-                      y="5.5"
-                      textAnchor="middle"
-                      fontSize="8.5"
-                      fontWeight="800"
-                      fill="#fff"
-                    >
-                      {isDestroyedSietch ? '✕' : `R${state?.sietchRank ?? 1}`}
-                    </text>
-                  </g>
-                )}
-
-                {/* Harvester badge */}
-                {state?.hasHarvester && (
-                  <g transform="translate(-18, -14)">
-                    <rect
-                      x="-9"
-                      y="-7"
-                      width="18"
-                      height="14"
-                      rx="4"
-                      fill="#d97706"
-                      stroke="#fef3c7"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="0"
-                      y="3.5"
-                      textAnchor="middle"
-                      fontSize="8.5"
-                      fontWeight="800"
-                      fill="#1c1917"
-                    >
-                      H
-                    </text>
-                  </g>
-                )}
-
-                {/* Sandworm / Wormsign badge */}
-                {(state?.hasSandworm || state?.hasWormsign) && (
-                  <g transform="translate(18, -14)">
-                    <circle
-                      r="7.5"
-                      fill={state.hasSandworm ? '#047857' : '#a16207'}
-                      stroke="#fef9c3"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fontSize="8"
-                      fontWeight="800"
-                      fill="#fff"
-                    >
-                      {state.hasSandworm ? 'W' : '~'}
-                    </text>
-                  </g>
-                )}
-
-                {/* Badge Combat Power Harkonnen */}
-                {harkCp > 0 && (
-                  <g transform="translate(-14, 15)">
-                    <rect
-                      x="-13"
-                      y="-8"
-                      width="26"
-                      height="15"
-                      rx="5"
-                      fill="#991b1b"
-                      stroke="#fecaca"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight="800"
-                      fill="#fff"
-                    >
-                      H{harkCp}
-                    </text>
-                  </g>
-                )}
-
-                {/* Badge Combat Power Atreides */}
-                {atrCp > 0 && (
-                  <g transform="translate(14, 15)">
-                    <rect
-                      x="-13"
-                      y="-8"
-                      width="26"
-                      height="15"
-                      rx="5"
-                      fill="#065f46"
-                      stroke="#a7f3d0"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight="800"
-                      fill="#fff"
-                    >
-                      A{atrCp}
-                    </text>
-                  </g>
-                )}
-
-                {/* Nome da Área */}
-                <text
-                  x="0"
-                  y="32"
-                  textAnchor="middle"
-                  fontSize="9.2"
-                  fontWeight="600"
-                  fill="#fde68a"
-                  style={{ paintOrder: 'stroke', stroke: '#0c0a09', strokeWidth: 3 }}
-                >
-                  {area.name}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* 8 Air Zones nas fronteiras de setor (clique cicla Vazia -> Carryall -> Ornithopter) */}
-          {airZones.map((az) => {
-            const vehicle = board.airZones[az.id];
-            const highlighted = highlightedZones.has(az.id);
-            return (
-              <g
-                key={az.id}
-                transform={`translate(${az.x}, ${az.y})`}
-                onClick={() => onCycleAirZone(az.id)}
-                className="cursor-pointer"
-              >
-                {highlighted && (
-                  <circle
-                    r="18"
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2.8"
-                  />
-                )}
-                <circle
-                  r="13"
-                  fill={
-                    vehicle === 'ORNITHOPTER'
-                      ? '#0284c7'
-                      : vehicle === 'CARRYALL'
-                        ? '#d97706'
-                        : '#881337'
-                  }
-                  stroke={vehicle ? '#f8fafc' : '#fda4af'}
-                  strokeWidth="1.8"
-                />
-                <text
-                  x="0"
-                  y="4"
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="900"
-                  fill="#fff"
-                >
-                  {vehicle === 'ORNITHOPTER'
-                    ? 'O'
-                    : vehicle === 'CARRYALL'
-                      ? 'C'
-                      : 'AZ'}
-                </text>
               </g>
             );
           })}

@@ -4,7 +4,7 @@ import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -79,7 +79,11 @@ export function trySessionWireToModel(
     ? {
         areas: {
           ...fallbackBoard.areas,
-          ...parsed.board.areas,
+          ...Object.fromEntries(
+            Object.entries(parsed.board.areas).filter(
+              ([id]) => id in fallbackBoard.areas,
+            ),
+          ),
         },
         airZones: {
           ...fallbackBoard.airZones,
