@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Brain,
   Check,
   Cpu,
   MoveRight,
@@ -21,6 +22,7 @@ import {
 } from '../../../models/board';
 import type {
   ActionDieFace,
+  BotBrainId,
   GameSession,
   LegionComposition,
 } from '../../../models/game';
@@ -48,6 +50,7 @@ interface MapTabProps {
   readonly onMoveAtreides: (fromAreaId: string, toAreaId: string) => void;
   readonly onStartAtreidesCombat: (fromAreaId: string, targetAreaId: string) => void;
   readonly onStartCombatFromDecision: (decision: BotAutonomousDecision) => void;
+  readonly onSetBotBrain: (brain: BotBrainId) => void;
 }
 
 function MiniStepper({
@@ -113,6 +116,7 @@ export function MapTab({
   onMoveAtreides,
   onStartAtreidesCombat,
   onStartCombatFromDecision,
+  onSetBotBrain,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
   const [zoomPercent, setZoomPercent] = useState<number>(100);
@@ -121,6 +125,8 @@ export function MapTab({
   const areas = controller.getMapAreas();
   const airZones = controller.getMapAirZones();
   const impassableBorders = controller.getMapImpassableBorders();
+  const brainProfiles = controller.getBotBrainProfiles();
+  const activeBrain = controller.getActiveBrainProfile(session);
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const selectedSpec = selectedAreaId
     ? areas.find((a) => a.id === selectedAreaId) ?? null
@@ -237,6 +243,54 @@ export function MapTab({
           com base no tabuleiro atual, [HS], [TS] e Air Zones. Toque nas Air Zones (AZ)
           para alternar Carryall (C) / Ornithopter (O).
         </p>
+
+        {/* Seletor de Cérebro do Bot (Mahdi Oficial + 4 Cérebros Humanos) */}
+        <div className="rounded-xl border border-stone-800 bg-stone-950/75 p-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              <Brain className="h-3.5 w-3.5 text-amber-400" />
+              Cérebro do Bot: {activeBrain.namePt}
+            </span>
+            {session.brainPlan && (
+              <span className="rounded-md border border-purple-700/60 bg-purple-950/60 px-2 py-0.5 text-[10px] font-semibold text-purple-200">
+                Plano Ativo:{' '}
+                {session.brainPlan.kind === 'DEFEND_SETTLEMENT'
+                  ? 'Defender'
+                  : 'Pressionar'}{' '}
+                {areaById[session.brainPlan.targetAreaId]?.name ??
+                  session.brainPlan.targetAreaId}{' '}
+                (R{session.brainPlan.createdAtRound})
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {brainProfiles.map((profile) => {
+              const selected = session.config.botBrain === profile.id;
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  onClick={() => {
+                    onPreviewDecisionChange(null);
+                    onSetBotBrain(profile.id);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    selected
+                      ? 'border-amber-400 bg-amber-600 text-stone-950'
+                      : 'border-stone-800 bg-stone-900 text-stone-300 hover:border-amber-700/60'
+                  }`}
+                  title={profile.descriptionPt}
+                >
+                  {profile.namePt}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-stone-400">
+            <strong className="text-stone-200">{activeBrain.taglinePt}:</strong>{' '}
+            {activeBrain.descriptionPt}
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <button

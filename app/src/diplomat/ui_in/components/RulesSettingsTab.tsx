@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Download, HelpCircle, RotateCcw, Settings, Upload } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
-import type { GameConfig, GameSession } from '../../../models/game';
+import type { BotBrainId, GameConfig, GameSession } from '../../../models/game';
 import { TableHelperContent } from './TableHelperModal';
 
 interface RulesSettingsTabProps {
@@ -9,6 +9,7 @@ interface RulesSettingsTabProps {
   readonly session: GameSession;
   readonly onSetCombatEndRule: (rule: GameConfig['combatEndRule']) => void;
   readonly onSetSoundEnabled: (enabled: boolean) => void;
+  readonly onSetBotBrain: (brain: BotBrainId) => void;
   readonly onResetSession: () => void;
   readonly onImportSessionJson: (raw: string) => Promise<boolean>;
 }
@@ -20,6 +21,7 @@ export function RulesSettingsTab({
   session,
   onSetCombatEndRule,
   onSetSoundEnabled,
+  onSetBotBrain,
   onResetSession,
   onImportSessionJson,
 }: RulesSettingsTabProps) {
@@ -177,6 +179,31 @@ export function RulesSettingsTab({
                 Cessa ataque quando Combat Power base Harkonnen ≤ Atreides.
               </div>
             </button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 space-y-2">
+          <p className="text-xs font-semibold text-amber-100">
+            Cérebro de IA do Oponente Harkonnen
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {controller.getBotBrainProfiles().map((profile) => (
+              <button
+                key={profile.id}
+                type="button"
+                onClick={() => onSetBotBrain(profile.id)}
+                className={`rounded-xl border p-2.5 text-left text-xs transition ${
+                  session.config.botBrain === profile.id
+                    ? 'border-amber-500 bg-amber-950/50 text-amber-100'
+                    : 'border-stone-800 bg-stone-900 text-stone-400 hover:border-stone-700'
+                }`}
+              >
+                <div className="font-bold">{profile.namePt}</div>
+                <div className="text-[11px] opacity-80 mt-0.5">
+                  {profile.taglinePt}
+                </div>
+              </button>
+            ))}
           </div>
         </div>
 

@@ -36,14 +36,15 @@ import {
   slotAtreidesBgToken,
 } from '../logic/atreides_prescience';
 import {
-  decideDeploymentAction,
-  decideHouseAction,
-  decideLeadershipOrStrategyAction,
-} from '../logic/bot_actions';
-import {
   getCardDynamicSoloAlerts,
   searchBotCards,
 } from '../logic/bot_cards_catalog';
+import {
+  BOT_BRAIN_PROFILES,
+  decideActionWithBrain,
+  ensureBrainPlan,
+  getBotBrainProfile,
+} from '../logic/harkonnen_brains';
 import {
   ATREIDES_LEADER_SPECS,
   BOT_LEADER_SPECS,
@@ -124,6 +125,8 @@ import type {
 import type {
   ActionDieFace,
   AtreidesLeaderSpec,
+  BotBrainId,
+  BotBrainProfile,
   BotLeaderAvailability,
   BotLeaderSpec,
   BotPlanningCardSpec,
@@ -217,6 +220,9 @@ export interface GameController {
     rule: GameConfig['combatEndRule'],
   ): Promise<GameSession>;
   setSoundEnabled(session: GameSession, enabled: boolean): Promise<GameSession>;
+  setBotBrain(session: GameSession, brain: BotBrainId): Promise<GameSession>;
+  getBotBrainProfiles(): readonly BotBrainProfile[];
+  getActiveBrainProfile(session: GameSession): BotBrainProfile;
 
   // Lado Atreides — Prescience, Secret Objective, BG Tokens & Desert Power
   adjustPrescience(
@@ -425,7 +431,11 @@ export function createGameController(
     },
 
     finishRound(session) {
-      const next = finishRoundAndStartNext(session, nextInt);
+      const finished = finishRoundAndStartNext(session, nextInt);
+      const next: GameSession = {
+        ...finished,
+        brainPlan: ensureBrainPlan(finished),
+      };
       playCue(next, next.supremacy >= 10 ? 'win' : 'apply');
       return persist(next);
     },
@@ -531,6 +541,23 @@ export function createGameController(
       }
       return persist(next);
     },
+
+    setBotBrain(session, brain) {
+      const updatedConfig: GameSession = {
+        ...session,
+        config: { ...session.config, botBrain: brain },
+      };
+      const next: GameSession = {
+        ...updatedConfig,
+        brainPlan: ensureBrainPlan(updatedConfig),
+      };
+      playCue(next, 'apply');
+      return persist(next);
+    },
+
+    getBotBrainProfiles: () => BOT_BRAIN_PROFILES,
+    getActiveBrainProfile: (session) =>
+      getBotBrainProfile(session.config.botBrain),
 
     adjustPrescience(session, key, delta) {
       const nextAtreides = adjustPrescienceMarker(session.atreides, key, delta);
@@ -696,47 +723,9 @@ export function createGameController(
     },
 
     planAutonomousActionForDie(session, face) {
-      const tsId = session.targetSietchCard?.targetSietch ?? null;
-      const hs = session.harvestingSectorCard?.harvestingSector ?? 'OUTER_NE';
-      switch (face) {
-        case 'LEADERSHIP':
-        case 'STRATEGY':
-          return decideLeadershipOrStrategyAction(
-            session.board,
-            face,
-            tsId,
-            session.destroyedSietches,
-            session.activeBans,
-          );
-        case 'DEPLOYMENT':
-          return decideDeploymentAction(
-            session.board,
-            tsId,
-            session.destroyedSietches,
-            session.activeBans,
-          );
-        case 'HOUSE':
-          return decideHouseAction(
-            session.board,
-            hs,
-            tsId,
-            session.destroyedSietches,
-          );
-        case 'MENTAT':
-          return {
-            kind: 'NO_ACTION',
-            title: 'C · Mentat Action (Sacar 2 Planning Cards)',
-            summary: `Saque e jogue 2 cartas começando pelo deck ${getNextMentatDeck(session.lastDiscardDeck) === 'HARKONNEN' ? 'House Harkonnen' : 'Corrino Ally'}.`,
-            reasons: [
-              'As cartas de Mentat variam conforme o texto físico da carta sacada.',
-              'Se a carta mandar mover/atacar/recrutar/colocar veículos, clique no botão correspondente acima (A, B, D ou 1a/1b) para o Bot executar no mapa!',
-            ],
-            highlightedAreaIds: [],
-            highlightedAirZoneIds: [],
-            arrows: [],
-            proposedBoardState: session.board,
-          };
-      }
+      const nextFloat = () => nextInt(10_000) / 10_000;
+      const { decision } = decideActionWithBrain(session, face, nextFloat);
+      return decision;
     },
 
     buildCombatContext(session, decision) {

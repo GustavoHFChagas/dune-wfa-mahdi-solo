@@ -95,6 +95,21 @@ export const prescienceTripleWireSchema = z.object({
   jihad: z.number().int().min(0).max(10),
 });
 
+export const botBrainWireSchema = z.enum([
+  'MAHDI',
+  'RECRUIT',
+  'BASHAR',
+  'BARON',
+  'MENTAT',
+]);
+
+export const brainPlanWireSchema = z.object({
+  brain: z.enum(['RECRUIT', 'BASHAR', 'BARON', 'MENTAT']),
+  kind: z.enum(['PUSH_SIETCH', 'DEFEND_SETTLEMENT']),
+  targetAreaId: z.string().min(1),
+  createdAtRound: z.number().int().min(1),
+});
+
 export const atreidesStateWireSchema = z.object({
   prescience: prescienceTripleWireSchema,
   secretObjective: prescienceTripleWireSchema,
@@ -151,6 +166,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(4),
     z.literal(5),
     z.literal(6),
+    z.literal(7),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -186,11 +202,13 @@ export const gameSessionWireSchema = z.object({
   spentLeaderCards: z.array(namedLeaderWireSchema).optional(),
   emperorShaddamInPlay: z.boolean().optional(),
   feydEnteredEarly: z.boolean().optional(),
+  brainPlan: brainPlanWireSchema.nullable().optional(),
   atreides: atreidesStateWireSchema.optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),
     soundEnabled: z.boolean().optional(),
+    botBrain: botBrainWireSchema.optional(),
   }),
 });
 
