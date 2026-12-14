@@ -25,6 +25,11 @@ import type {
   LegionComposition,
 } from '../../../models/game';
 import {
+  MiniThumb,
+  UNIT_MINI_ASSETS,
+  VEHICLE_MINI_ASSETS,
+} from '../components/DuneAssets';
+import {
   ActionDieFaceIcon,
   HarvesterIcon,
   OrnithopterIcon,
@@ -48,20 +53,25 @@ interface MapTabProps {
 function MiniStepper({
   label,
   value,
+  miniSrc,
   onChange,
 }: {
   readonly label: string;
   readonly value: number;
+  readonly miniSrc?: string;
   readonly onChange: (next: number) => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-2 py-0.5">
-      <span className="text-[11px] text-stone-300">{label}</span>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5 min-w-0">
+        {miniSrc && <MiniThumb src={miniSrc} alt={label} size="xs" />}
+        <span className="text-[11px] text-stone-200 truncate">{label}</span>
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200"
+          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200 hover:bg-stone-700"
         >
           -
         </button>
@@ -71,7 +81,7 @@ function MiniStepper({
         <button
           type="button"
           onClick={() => onChange(value + 1)}
-          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200"
+          className="h-7 w-7 rounded bg-stone-800 text-xs font-bold text-stone-200 hover:bg-stone-700"
         >
           +
         </button>
@@ -152,7 +162,7 @@ export function MapTab({
   return (
     <div className="space-y-4">
       {/* Painel do Bot Autônomo */}
-      <section className="rounded-2xl border border-amber-800/50 bg-stone-900/80 p-4 space-y-3">
+      <section className="dune-card rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-amber-400">
             <Cpu className="h-5 w-5" />
@@ -358,7 +368,7 @@ export function MapTab({
 
       {/* Inspetor / Editor da Área Selecionada */}
       {selectedSpec && selectedState && (
-        <section className="rounded-2xl border border-amber-900/40 bg-stone-900/80 p-4 space-y-3">
+        <section className="dune-card rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-100">
@@ -383,12 +393,13 @@ export function MapTab({
                     hasHarvester: !selectedState.hasHarvester,
                   })
                 }
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border ${
                   selectedState.hasHarvester
                     ? 'border-amber-500 bg-amber-600/20 text-amber-200'
                     : 'border-stone-700 bg-stone-950 text-stone-400'
                 }`}
               >
+                <MiniThumb src={VEHICLE_MINI_ASSETS.harvester} alt="Harvester" size="xs" className="h-5 w-5" />
                 Harvester: {selectedState.hasHarvester ? 'Sim' : 'Não'}
               </button>
               <button
@@ -415,12 +426,13 @@ export function MapTab({
                     hasSandworm: !selectedState.hasSandworm,
                   })
                 }
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border ${
                   selectedState.hasSandworm
                     ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
                     : 'border-stone-700 bg-stone-950 text-stone-400'
                 }`}
               >
+                <MiniThumb src={VEHICLE_MINI_ASSETS.sandworm} alt="Sandworm" size="xs" className="h-5 w-5" />
                 Sandworm
               </button>
 
@@ -549,8 +561,8 @@ export function MapTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Editor Legião Harkonnen */}
-            <div className="rounded-xl border border-red-900/50 bg-stone-950/80 p-3 space-y-1">
-              <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+            <div className="dune-card-harkonnen rounded-xl p-3 space-y-1">
+              <div className="flex items-center justify-between pb-1 border-b border-red-900/50">
                 <span className="text-xs font-bold uppercase text-red-300">
                   Harkonnen (Bot)
                 </span>
@@ -570,16 +582,19 @@ export function MapTab({
               </div>
               <MiniStepper
                 label="Regular Units"
+                miniSrc={UNIT_MINI_ASSETS.harkonnenRegular}
                 value={selectedState.harkonnenLegion?.regularUnits ?? 0}
                 onChange={(v) => updateLegionField('harkonnenLegion', 'regularUnits', v)}
               />
               <MiniStepper
                 label="Elite Units"
+                miniSrc={UNIT_MINI_ASSETS.harkonnenElite}
                 value={selectedState.harkonnenLegion?.eliteUnits ?? 0}
                 onChange={(v) => updateLegionField('harkonnenLegion', 'eliteUnits', v)}
               />
               <MiniStepper
                 label="Sardaukar Units"
+                miniSrc={UNIT_MINI_ASSETS.harkonnenSardaukar}
                 value={selectedState.harkonnenLegion?.specialEliteUnits ?? 0}
                 onChange={(v) =>
                   updateLegionField('harkonnenLegion', 'specialEliteUnits', v)
@@ -587,11 +602,13 @@ export function MapTab({
               />
               <MiniStepper
                 label="Bashar Leaders"
+                miniSrc={UNIT_MINI_ASSETS.harkonnenBashar}
                 value={selectedState.harkonnenLegion?.genericLeaders ?? 0}
                 onChange={(v) => updateLegionField('harkonnenLegion', 'genericLeaders', v)}
               />
               <MiniStepper
                 label="Named Leaders"
+                miniSrc={UNIT_MINI_ASSETS.harkonnenNamed}
                 value={selectedState.harkonnenLegion?.namedLeaders ?? 0}
                 onChange={(v) => updateLegionField('harkonnenLegion', 'namedLeaders', v)}
               />
@@ -605,8 +622,8 @@ export function MapTab({
             </div>
 
             {/* Editor Legião Atreides */}
-            <div className="rounded-xl border border-emerald-900/50 bg-stone-950/80 p-3 space-y-1">
-              <div className="flex items-center justify-between pb-1 border-b border-stone-800">
+            <div className="dune-card-atreides rounded-xl p-3 space-y-1">
+              <div className="flex items-center justify-between pb-1 border-b border-emerald-900/50">
                 <span className="text-xs font-bold uppercase text-emerald-300">
                   Atreides (Você)
                 </span>
@@ -626,16 +643,19 @@ export function MapTab({
               </div>
               <MiniStepper
                 label="Regular Units"
+                miniSrc={UNIT_MINI_ASSETS.atreidesRegular}
                 value={selectedState.atreidesLegion?.regularUnits ?? 0}
                 onChange={(v) => updateLegionField('atreidesLegion', 'regularUnits', v)}
               />
               <MiniStepper
                 label="Elite Units"
+                miniSrc={UNIT_MINI_ASSETS.atreidesElite}
                 value={selectedState.atreidesLegion?.eliteUnits ?? 0}
                 onChange={(v) => updateLegionField('atreidesLegion', 'eliteUnits', v)}
               />
               <MiniStepper
                 label="Fedaykin Units"
+                miniSrc={UNIT_MINI_ASSETS.atreidesFedaykin}
                 value={selectedState.atreidesLegion?.specialEliteUnits ?? 0}
                 onChange={(v) =>
                   updateLegionField('atreidesLegion', 'specialEliteUnits', v)
@@ -643,11 +663,13 @@ export function MapTab({
               />
               <MiniStepper
                 label="Naib Leaders"
+                miniSrc={UNIT_MINI_ASSETS.atreidesNaib}
                 value={selectedState.atreidesLegion?.genericLeaders ?? 0}
                 onChange={(v) => updateLegionField('atreidesLegion', 'genericLeaders', v)}
               />
               <MiniStepper
                 label="Named Leaders"
+                miniSrc={UNIT_MINI_ASSETS.atreidesNamed}
                 value={selectedState.atreidesLegion?.namedLeaders ?? 0}
                 onChange={(v) => updateLegionField('atreidesLegion', 'namedLeaders', v)}
               />
