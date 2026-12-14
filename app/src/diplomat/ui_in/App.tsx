@@ -52,6 +52,7 @@ interface AppProps {
   readonly controller: GameController;
   readonly renderVisionModal?: (props: {
     readonly open: boolean;
+    readonly initialMode: 'BOARD' | 'CARD';
     readonly session: GameSession;
     readonly onClose: () => void;
     readonly onSessionUpdated: (next: GameSession) => void;
@@ -72,6 +73,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
   const [helperOpen, setHelperOpen] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
   const [visionOpen, setVisionOpen] = useState<boolean>(false);
+  const [visionMode, setVisionMode] = useState<'BOARD' | 'CARD'>('BOARD');
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
@@ -291,9 +293,12 @@ export function App({ controller, renderVisionModal }: AppProps) {
             {renderVisionModal && (
               <button
                 type="button"
-                onClick={() => setVisionOpen(true)}
+                onClick={() => {
+                  setVisionMode(activeTab === 'BOT' ? 'CARD' : 'BOARD');
+                  setVisionOpen(true);
+                }}
                 className="inline-flex items-center gap-1 rounded-xl border border-amber-700/70 bg-amber-950/60 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
-                title="Abrir Scanner de Tabuleiro por Câmera (V2)"
+                title="Abrir Scanner por Câmera (V2: Tabuleiro e Cartas)"
                 aria-label="Abrir Scanner de Câmera"
               >
                 <Camera className="h-3.5 w-3.5" />
@@ -515,7 +520,12 @@ export function App({ controller, renderVisionModal }: AppProps) {
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
             onOpenVisionScanner={
-              renderVisionModal ? () => setVisionOpen(true) : undefined
+              renderVisionModal
+                ? () => {
+                    setVisionMode('BOARD');
+                    setVisionOpen(true);
+                  }
+                : undefined
             }
           />
         )}
@@ -588,6 +598,14 @@ export function App({ controller, renderVisionModal }: AppProps) {
               applySessionUpdate(controller.applyBotCardExecution(cardId, session))
             }
             onOpenMapForDie={openMapForDie}
+            onOpenCardScanner={
+              renderVisionModal
+                ? () => {
+                    setVisionMode('CARD');
+                    setVisionOpen(true);
+                  }
+                : undefined
+            }
           />
         )}
 
@@ -669,6 +687,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
       {/* Modal V2 de Visão Computacional (injetado via main.tsx para preservar isolamento de fronteira) */}
       {renderVisionModal?.({
         open: visionOpen,
+        initialMode: visionMode,
         session,
         onClose: () => setVisionOpen(false),
         onSessionUpdated: (next) => {

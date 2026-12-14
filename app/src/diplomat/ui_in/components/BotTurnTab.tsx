@@ -52,6 +52,7 @@ interface BotTurnTabProps {
   readonly onToggleFeydEarly: () => void;
   readonly onApplyCardEffect: (cardId: string) => void;
   readonly onOpenMapForDie: (face: ActionDieFace) => void;
+  readonly onOpenCardScanner?: (() => void) | undefined;
 }
 
 export function BotTurnTab({
@@ -74,6 +75,7 @@ export function BotTurnTab({
   onToggleFeydEarly,
   onApplyCardEffect,
   onOpenMapForDie,
+  onOpenCardScanner,
 }: BotTurnTabProps) {
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
   const [selectedLeader, setSelectedLeader] =
@@ -265,6 +267,7 @@ export function BotTurnTab({
         onActivateShaddam={onToggleShaddam}
         onActivateFeyd={onToggleFeydEarly}
         onApplyCardEffect={onApplyCardEffect}
+        onOpenCardScanner={onOpenCardScanner}
       />
 
       {/* Dashboard de Named Leaders do Bot (7 Líderes + Combat Strips) */}

@@ -338,4 +338,67 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V2 Scanner de Cartas: reconhece carta ruidosa do Bot e Prescience via fuzzy match e aplica em 1 toque', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByText('Dune: War for Arrakis')).toBeVisible();
+
+    // Vai para a aba Turno Bot e abre o Scanner de Cartas diretamente
+    await switchTab(page, /Turno/i, /Bot/i);
+
+    await page.getByRole('button', { name: /Escanear Carta/i }).click();
+    await expect(
+      page.getByText(/V2 · Scanner de Cartas Físicas/i),
+    ).toBeVisible();
+
+    // Testa matching fuzzy com ruído OCR típico de sleeve ("S4ndm@ster5")
+    const ocrInput = page.getByLabel(/Texto OCR reconhecido/i);
+    await ocrInput.fill('S4ndm@ster5');
+    await expect(
+      page.getByRole('heading', { name: 'Sandmasters' }),
+    ).toBeVisible();
+    await expect(page.getByText(/Confiança 100%/i)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Aplicar Efeito no Mapa/i })
+      .click();
+    await expect(
+      page.getByText(/Efeito da carta aplicado no Mapa/i),
+    ).toBeVisible();
+
+    // Filtra para Prescience e reconhece carta ruidosa ("Paul Dr1nks the W4ter of Life")
+    await page.getByRole('button', { name: /Prescience \(16\)/i }).click();
+    await ocrInput.fill('Paul Dr1nks the W4ter of Life');
+    await expect(
+      page.getByRole('heading', { name: 'Paul Drinks the Water of Life' }),
+    ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Adicionar às Reveladas/i })
+      .click();
+    await expect(
+      page.getByText(/Carta de Prescience adicionada à sua linha/i),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await expect(
+      page.getByText(/V2 · Scanner de Cartas Físicas/i),
+    ).toBeHidden();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

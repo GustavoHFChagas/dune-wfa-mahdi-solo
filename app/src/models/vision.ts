@@ -1,3 +1,5 @@
+import type { PlanningDeckSide } from './game';
+
 export interface Point2D {
   readonly x: number;
   readonly y: number;
@@ -86,3 +88,28 @@ export const DEFAULT_VISION_THRESHOLDS: VisionCalibrationThresholds = {
   minValue: 0.18,
   minCoverageRatio: 0.025,
 } as const;
+
+export type ScannedCardKind = 'BOT_PLANNING' | 'PRESCIENCE';
+
+export type CardScanFilter = 'ALL' | ScannedCardKind;
+
+export type CardMatchMethod = 'EXACT' | 'TOKEN' | 'FUZZY';
+
+export interface CardVisionCandidate {
+  readonly id: string;
+  readonly kind: ScannedCardKind;
+  readonly titleEn: string;
+  readonly subtitlePt: string;
+  readonly deck?: PlanningDeckSide;
+  /** Confiança normalizada 0..100 */
+  readonly confidence: number;
+  readonly matchedVia: CardMatchMethod;
+}
+
+export interface CardVisionAnalysis {
+  readonly rawText: string;
+  readonly normalizedText: string;
+  readonly filter: CardScanFilter;
+  readonly candidates: readonly CardVisionCandidate[];
+  readonly topConfidence: number;
+}

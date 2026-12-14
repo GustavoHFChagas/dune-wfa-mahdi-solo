@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenText,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -33,6 +34,7 @@ interface BotCardsCatalogPanelProps {
   readonly onActivateShaddam: () => void;
   readonly onActivateFeyd: () => void;
   readonly onApplyCardEffect: (cardId: string) => void;
+  readonly onOpenCardScanner?: (() => void) | undefined;
 }
 
 const QUICK_CARD_IDS = [
@@ -81,6 +83,7 @@ export function BotCardsCatalogPanel({
   onActivateShaddam,
   onActivateFeyd,
   onApplyCardEffect,
+  onOpenCardScanner,
 }: BotCardsCatalogPanelProps) {
   const [expanded, setExpanded] = useState(true);
   const [query, setQuery] = useState('');
@@ -135,23 +138,35 @@ export function BotCardsCatalogPanel({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-200 hover:bg-stone-800"
-        >
-          {expanded ? (
-            <>
-              Ocultar
-              <ChevronUp className="h-4 w-4" />
-            </>
-          ) : (
-            <>
-              Abrir Catálogo
-              <ChevronDown className="h-4 w-4" />
-            </>
+        <div className="flex items-center gap-1.5">
+          {onOpenCardScanner && (
+            <button
+              type="button"
+              onClick={onOpenCardScanner}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-700/70 bg-amber-950/50 px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Escanear Carta
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-200 hover:bg-stone-800"
+          >
+            {expanded ? (
+              <>
+                Ocultar
+                <ChevronUp className="h-4 w-4" />
+              </>
+            ) : (
+              <>
+                Abrir Catálogo
+                <ChevronDown className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {expanded && (

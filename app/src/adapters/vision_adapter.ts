@@ -1,6 +1,11 @@
-import type { AreaVisionSample, QuadCorners } from '../models/vision';
+import type {
+  AreaVisionSample,
+  CardScanFilter,
+  QuadCorners,
+} from '../models/vision';
 import {
   boardVisionScanWireSchema,
+  cardOcrScanWireSchema,
   quadCornersWireSchema,
 } from '../wire/vision_wire';
 
@@ -20,4 +25,20 @@ export function tryParseBoardVisionSamples(
   const parsed = boardVisionScanWireSchema.safeParse(raw);
   if (!parsed.success) return null;
   return parsed.data.samples;
+}
+
+export interface ParsedCardOcrScan {
+  readonly rawText: string;
+  readonly filter: CardScanFilter;
+  readonly maxResults: number;
+}
+
+export function tryParseCardOcrScan(raw: unknown): ParsedCardOcrScan | null {
+  const parsed = cardOcrScanWireSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return {
+    rawText: parsed.data.rawText,
+    filter: parsed.data.filter,
+    maxResults: parsed.data.maxResults,
+  };
 }
