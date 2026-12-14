@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   BookOpen,
+  Camera,
   Compass,
   Dices,
   Eye,
@@ -49,13 +50,19 @@ const MapTab = lazy(() =>
 
 interface AppProps {
   readonly controller: GameController;
+  readonly renderVisionModal?: (props: {
+    readonly open: boolean;
+    readonly session: GameSession;
+    readonly onClose: () => void;
+    readonly onSessionUpdated: (next: GameSession) => void;
+  }) => ReactNode;
 }
 
 type MainTab = 'ROUND' | 'MAP' | 'BOT' | 'COMBAT' | 'RULES';
 
 const MAX_UNDO_HISTORY = 30;
 
-export function App({ controller }: AppProps) {
+export function App({ controller, renderVisionModal }: AppProps) {
   const [session, setSession] = useState<GameSession | null>(null);
   const [undoStack, setUndoStack] = useState<readonly GameSession[]>([]);
   const [activeTab, setActiveTab] = useState<MainTab>('ROUND');
@@ -64,6 +71,7 @@ export function App({ controller }: AppProps) {
   const [confirmHeaderReset, setConfirmHeaderReset] = useState<boolean>(false);
   const [helperOpen, setHelperOpen] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
+  const [visionOpen, setVisionOpen] = useState<boolean>(false);
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
@@ -280,6 +288,19 @@ export function App({ controller }: AppProps) {
               )}
             </button>
 
+            {renderVisionModal && (
+              <button
+                type="button"
+                onClick={() => setVisionOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-amber-700/70 bg-amber-950/60 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+                title="Abrir Scanner de Tabuleiro por Câmera (V2)"
+                aria-label="Abrir Scanner de Câmera"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Câmera</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setHelperOpen(true)}
@@ -493,6 +514,9 @@ export function App({ controller }: AppProps) {
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
+            onOpenVisionScanner={
+              renderVisionModal ? () => setVisionOpen(true) : undefined
+            }
           />
         )}
 
@@ -641,6 +665,20 @@ export function App({ controller }: AppProps) {
           applySessionUpdate(controller.drawRoundStart(session))
         }
       />
+
+      {/* Modal V2 de Visão Computacional (injetado via main.tsx para preservar isolamento de fronteira) */}
+      {renderVisionModal?.({
+        open: visionOpen,
+        session,
+        onClose: () => setVisionOpen(false),
+        onSessionUpdated: (next) => {
+          setUndoStack((prev) => [
+            ...prev.slice(-(MAX_UNDO_HISTORY - 1)),
+            session,
+          ]);
+          setSession(next);
+        },
+      })}
 
       {/* Navegação Mobile fixa inferior (Android portrait 390x844) */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-amber-900/50 bg-stone-950/95 backdrop-blur grid grid-cols-5 gap-1 px-1.5 py-2">

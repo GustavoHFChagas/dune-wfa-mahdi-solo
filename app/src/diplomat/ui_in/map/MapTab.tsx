@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Brain,
+  Camera,
   Check,
   Cpu,
   MoveRight,
@@ -51,6 +52,7 @@ interface MapTabProps {
   readonly onStartAtreidesCombat: (fromAreaId: string, targetAreaId: string) => void;
   readonly onStartCombatFromDecision: (decision: BotAutonomousDecision) => void;
   readonly onSetBotBrain: (brain: BotBrainId) => void;
+  readonly onOpenVisionScanner?: (() => void) | undefined;
 }
 
 function MiniStepper({
@@ -117,6 +119,7 @@ export function MapTab({
   onStartAtreidesCombat,
   onStartCombatFromDecision,
   onSetBotBrain,
+  onOpenVisionScanner,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
   const [zoomPercent, setZoomPercent] = useState<number>(100);
@@ -223,6 +226,17 @@ export function MapTab({
             >
               <ZoomIn className="h-4 w-4" />
             </button>
+            {onOpenVisionScanner && (
+              <button
+                type="button"
+                onClick={onOpenVisionScanner}
+                className="ml-1 inline-flex items-center gap-1 rounded-lg border border-amber-700/70 bg-amber-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/60"
+                title="Escanear tabuleiro físico com a câmera (V2)"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Escanear
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

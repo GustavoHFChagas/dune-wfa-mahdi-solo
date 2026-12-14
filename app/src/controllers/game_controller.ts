@@ -2,6 +2,7 @@ import {
   sessionModelToWire,
   trySessionWireToModel,
 } from '../adapters/game_adapter';
+import { tryParseBoardVisionSamples } from '../adapters/vision_adapter';
 import type { RngPort } from '../diplomat/rng_out';
 import {
   createNoopSoundPort,
@@ -108,6 +109,13 @@ import {
   getTsmfActiveRow,
 } from '../logic/tsmf_and_dice';
 import {
+  analyzeBoardVisionSamples,
+  applyApprovedVisionProposals,
+  classifyPlasticRgb,
+  pointInPolygon,
+  solveHomography,
+} from '../logic/vision_geometry';
+import {
   SPECIAL_RULES_CATALOG,
   getWizardEntryNode,
   getWizardNode,
@@ -155,6 +163,14 @@ import type {
   WizardFlowId,
   WizardNode,
 } from '../models/game';
+import type {
+  BoardVisionAnalysis,
+  HomographyMatrix,
+  PlasticFactionClass,
+  Point2D,
+  QuadCorners,
+  VisionCalibrationThresholds,
+} from '../models/vision';
 
 export interface DerivedRoundStats {
   readonly activeRow: TsmfRowSpec;
@@ -375,6 +391,30 @@ export interface GameController {
     session: GameSession,
   ): Promise<GameSession>;
   clearMatchLog(session: GameSession): Promise<GameSession>;
+  solveVisionHomography(
+    src: QuadCorners,
+    dst: QuadCorners,
+  ): HomographyMatrix | null;
+  classifyVisionPixelRgb(
+    r: number,
+    g: number,
+    b: number,
+    thresholds?: VisionCalibrationThresholds,
+  ): PlasticFactionClass;
+  isPointInPolygon(
+    point: Point2D,
+    polygon: readonly (readonly [number, number])[],
+  ): boolean;
+  analyzeVisionBoardScan(
+    rawWire: unknown,
+    session: GameSession,
+    thresholds?: VisionCalibrationThresholds,
+  ): BoardVisionAnalysis | null;
+  applyVisionBoardProposals(
+    session: GameSession,
+    analysis: BoardVisionAnalysis,
+    approvedProposalIds: readonly string[],
+  ): Promise<GameSession>;
   calculateSpecialCombatConversion(
     specialRolls: number,
     namedLeaderStrips: readonly CombatStrip[],
@@ -862,6 +902,27 @@ export function createGameController(
     },
     clearMatchLog(session) {
       return persist({ ...session, matchLog: [] });
+    },
+
+    solveVisionHomography: solveHomography,
+    classifyVisionPixelRgb: classifyPlasticRgb,
+    isPointInPolygon: pointInPolygon,
+
+    analyzeVisionBoardScan(rawWire, session, thresholds) {
+      const samples = tryParseBoardVisionSamples(rawWire);
+      if (!samples) return null;
+      return analyzeBoardVisionSamples(samples, session.board, thresholds);
+    },
+
+    applyVisionBoardProposals(session, analysis, approvedProposalIds) {
+      const updated = applyApprovedVisionProposals(
+        session,
+        analysis,
+        approvedProposalIds,
+      );
+      if (updated === session) return Promise.resolve(session);
+      playCue(updated, 'apply');
+      return persist(updated);
     },
     calculateSpecialCombatConversion,
 

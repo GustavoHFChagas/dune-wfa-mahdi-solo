@@ -266,4 +266,76 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V2 Câmera: envia foto sintética do tabuleiro, detecta peças Harkonnen/Atreides via homografia 3x3 + HSV e aplica no mapa', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Gera em memória um PNG sintético 500x350 com fundo areia e 2 blobs de plástico
+    // nas coordenadas de broken-land (533, 207 -> Harkonnen vermelho) e s5-5 (652, 406 -> Atreides verde),
+    // posicionados dentro do quad padrão [0.06..0.94, 0.08..0.92]
+    const pngBase64 = await page.evaluate(() => {
+      const w = 500;
+      const h = 350;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#c29858';
+      ctx.fillRect(0, 0, w, h);
+
+      const toPhotoX = (bx: number) => (0.06 + (bx / 1000) * 0.88) * w;
+      const toPhotoY = (by: number) => (0.08 + (by / 700) * 0.84) * h;
+
+      // Blob vermelho (Harkonnen) sobre broken-land (533.4, 145.3)
+      ctx.fillStyle = '#d81b28';
+      ctx.beginPath();
+      ctx.arc(toPhotoX(533.4), toPhotoY(145.3), 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blob verde-esmeralda (Atreides) sobre s5-5 (652.7, 284.2)
+      ctx.fillStyle = '#14b86e';
+      ctx.beginPath();
+      ctx.arc(toPhotoX(652.7), toPhotoY(284.2), 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    });
+
+    await page.getByLabel('Abrir Scanner de Câmera').click();
+    await expect(
+      page.getByRole('dialog', { name: /Scanner de Tabuleiro por Câmera/i }),
+    ).toBeVisible();
+
+    await page.getByLabel('Enviar foto do tabuleiro').setInputFiles({
+      name: 'arrakis-board.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBase64, 'base64'),
+    });
+
+    await page
+      .getByRole('button', { name: /Analisar Tabuleiro \(101 Áreas\)/i })
+      .click();
+
+    await expect(page.getByText(/Nova presença Harkonnen detectada em Broken Land/i)).toBeVisible();
+    await expect(page.getByText(/Nova presença Atreides detectada em .*S5-5/i)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /Aplicar \d+ alteração\(ões\) no Mapa/i })
+      .click();
+
+    // Verifica que o modal fechou e a alteração foi registrada no Histórico
+    await expect(
+      page.getByRole('dialog', { name: /Scanner de Tabuleiro por Câmera/i }),
+    ).toBeHidden();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

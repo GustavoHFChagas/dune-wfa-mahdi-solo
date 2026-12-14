@@ -66,7 +66,7 @@ export default tseslint.config(
             },
             {
               from: 'entry',
-              allow: ['diplomat-ui', 'diplomat-out', 'controllers'],
+              allow: ['diplomat-ui', 'diplomat-vision', 'diplomat-out', 'controllers'],
             },
           ],
         },
