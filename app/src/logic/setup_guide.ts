@@ -1,8 +1,10 @@
 import type {
   ExpansionModuleSpec,
   ExpansionsConfig,
+  PossibleFuturesConfig,
 } from '../models/game';
 import { ARRAKIS_AREAS } from './arrakis_map';
+import { buildStretchGoalsSetupSteps } from './expansions/stretch_goals';
 
 export interface SetupChecklistItem {
   readonly id: string;
@@ -96,6 +98,7 @@ export const EXPANSION_MODULES_CATALOG: readonly ExpansionModuleSpec[] = [
 
 export function buildZeroManualSetupGuide(
   expansions: ExpansionsConfig,
+  possibleFutures?: PossibleFuturesConfig,
 ): ZeroManualSetupGuide {
   const settlements = ARRAKIS_AREAS.filter((a) => a.settlement !== undefined)
     .sort((a, b) => (b.settlement!.rank - a.settlement!.rank) || a.name.localeCompare(b.name))
@@ -133,13 +136,18 @@ export function buildZeroManualSetupGuide(
   );
 
   const expansionExtraItems: SetupChecklistItem[] = enabledExpansionModules.flatMap(
-    (mod) =>
-      mod.setupStepsPt.map((stepText, idx) => ({
+    (mod) => {
+      const steps =
+        mod.key === 'stretchGoals' && possibleFutures
+          ? buildStretchGoalsSetupSteps(possibleFutures)
+          : mod.setupStepsPt;
+      return steps.map((stepText, idx) => ({
         id: `exp-${mod.key}-${idx}`,
         titlePt: `${mod.namePt} · Preparação ${idx + 1}`,
         detailPt: stepText,
         badgePt: mod.officialSoloStatusPt,
-      })),
+      }));
+    },
   );
 
   const steps: ZeroManualSetupStep[] = [

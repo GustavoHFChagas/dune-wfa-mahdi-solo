@@ -3,6 +3,7 @@ import type {
   GameSession,
   PlanningDeckSide,
 } from '../models/game';
+import { POSSIBLE_FUTURES_HARKONNEN_CARDS } from './expansions/stretch_goals';
 import { getHarkonnenStackingLimit } from './imperium_bans';
 
 /**
@@ -552,9 +553,13 @@ function normalizeText(value: string): string {
 export function searchBotCards(
   query: string,
   deckFilter: 'ALL' | PlanningDeckSide = 'ALL',
+  includePossibleFutures = false,
 ): readonly BotPlanningCardSpec[] {
+  const pool = includePossibleFutures
+    ? [...ALL_BOT_PLANNING_CARDS, ...POSSIBLE_FUTURES_HARKONNEN_CARDS]
+    : ALL_BOT_PLANNING_CARDS;
   const normalizedQuery = normalizeText(query);
-  return ALL_BOT_PLANNING_CARDS.filter((card) => {
+  return pool.filter((card) => {
     if (deckFilter !== 'ALL' && card.deck !== deckFilter) {
       return false;
     }
@@ -567,7 +572,10 @@ export function searchBotCards(
 }
 
 export function getBotCardById(id: string): BotPlanningCardSpec | undefined {
-  return ALL_BOT_PLANNING_CARDS.find((card) => card.id === id);
+  return (
+    ALL_BOT_PLANNING_CARDS.find((card) => card.id === id) ??
+    POSSIBLE_FUTURES_HARKONNEN_CARDS.find((card) => card.id === id)
+  );
 }
 
 export function getBotDeckTotals(): {

@@ -1,5 +1,11 @@
 import type { GameSession, SessionUnlockAlert } from '../models/game';
 import { hasAtreidesSecretObjectiveVictory } from './atreides_prescience';
+import {
+  isHarkonnenThufirRemovedByPf,
+  isMohiamAtSupremacy8,
+  isPaulMuaddibBlockedByPf,
+  isPrincessIrulanActive,
+} from './expansions/stretch_goals';
 import { findHarkonnenStackingViolations } from './imperium_bans';
 import { appendMatchLog } from './match_log';
 
@@ -24,8 +30,19 @@ export function detectSessionUnlockTriggers(
   const nextThufirRemoved = next.hawatSchemingCount >= 2;
   const prevFeydIn = prev.supremacy >= 6 || prev.feydEnteredEarly;
   const nextFeydIn = next.supremacy >= 6 || next.feydEnteredEarly;
+  const thufirDisabledByPf = isHarkonnenThufirRemovedByPf(next.config);
+  const mohiamAtSup8 = isMohiamAtSupremacy8(next.config);
+  const irulanReplacesMohiam = isPrincessIrulanActive(next.config);
+  const mohiamOrIrulanName = irulanReplacesMohiam
+    ? 'Princess Irulan (PF #7)'
+    : 'Gaius Helen Mohiam';
 
-  if (prev.supremacy < 1 && next.supremacy >= 1 && !nextThufirRemoved) {
+  if (
+    !thufirDisabledByPf &&
+    prev.supremacy < 1 &&
+    next.supremacy >= 1 &&
+    !nextThufirRemoved
+  ) {
     alerts.push({
       id: 'unlock-thufir-hawat',
       severity: 'HARKONNEN',
@@ -45,13 +62,27 @@ export function detectSessionUnlockTriggers(
     });
   }
 
-  if (!prevThufirRemoved && nextThufirRemoved) {
+  if (!mohiamAtSup8 && !prevThufirRemoved && nextThufirRemoved) {
     alerts.push({
-      id: 'unlock-gaius-helen-mohiam',
+      id: irulanReplacesMohiam
+        ? 'unlock-princess-irulan'
+        : 'unlock-gaius-helen-mohiam',
       severity: 'HARKONNEN',
-      titlePt: 'Gaius Helen Mohiam entra em jogo! Thufir Hawat removido',
-      detailPt:
-        '2+ cartas Hawat\'s Scheming separadas: remova Thufir permanentemente, ative Mohiam (slot MENTAT · 3 cartas Corrino) e conceda +1 BG Token Harkonnen!',
+      titlePt: `${mohiamOrIrulanName} entra em jogo! Thufir Hawat removido`,
+      detailPt: irulanReplacesMohiam
+        ? 'PF #7 (2+ Hawat\'s Scheming): remova Thufir permanentemente, ative Princess Irulan no lugar de Mohiam (slot MENTAT · 1 Shield · eleva 1 marcador Imperium) e conceda +1 BG Token Harkonnen!'
+        : '2+ cartas Hawat\'s Scheming separadas: remova Thufir permanentemente, ative Mohiam (slot MENTAT · 3 cartas Corrino) e conceda +1 BG Token Harkonnen!',
+    });
+  }
+
+  if (mohiamAtSup8 && prev.supremacy < 8 && next.supremacy >= 8) {
+    alerts.push({
+      id: 'unlock-pf-supremacy-8-mentat',
+      severity: 'HARKONNEN',
+      titlePt: `${mohiamOrIrulanName} entra em jogo! (Possible Futures · Supremacy 8)`,
+      detailPt: irulanReplacesMohiam
+        ? 'Regra Possible Futures + PF #7: no passo 8 de Supremacy, Princess Irulan entra em jogo para o Bot (slot MENTAT) e concede +1 BG Token Harkonnen.'
+        : 'Regra Possible Futures: no passo 8 de Supremacy, Gaius Helen Mohiam entra em jogo para o Bot (slot MENTAT).',
     });
   }
 
@@ -100,7 +131,11 @@ export function detectSessionUnlockTriggers(
   const prevP = prev.atreides.prescience;
   const nextP = next.atreides.prescience;
 
-  if (prevP.kwisatzHaderach < 3 && nextP.kwisatzHaderach >= 3) {
+  if (
+    prevP.kwisatzHaderach < 3 &&
+    nextP.kwisatzHaderach >= 3 &&
+    !isPaulMuaddibBlockedByPf(next.config)
+  ) {
     alerts.push({
       id: 'unlock-paul-muaddib',
       severity: 'ATREIDES',

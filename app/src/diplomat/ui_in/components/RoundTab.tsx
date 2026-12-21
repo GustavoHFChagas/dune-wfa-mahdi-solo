@@ -11,6 +11,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { AtreidesPresciencePanel } from './AtreidesPresciencePanel';
+import { StretchGoalsActivePanel } from './StretchGoalsActivePanel';
 import {
   ART_ASSETS,
   MiniThumb,
@@ -38,6 +39,7 @@ import {
   type GameSession,
   type ImperiumFaction,
   type ImperiumStep,
+  type OuterSectorId,
   type PrescienceId,
   type PrescienceTriple,
   type RoundPhase,
@@ -76,6 +78,17 @@ interface RoundTabProps {
   readonly onAdjustAtreidesDice: (delta: number) => void;
   readonly onToggleEyesOfIbad: () => void;
   readonly onOpenGuidedSetup: () => void;
+  readonly onSummonOldMan: (sector: OuterSectorId) => void;
+  readonly onMoveOldMan: (nextSector: OuterSectorId) => void;
+  readonly onExecuteOldManAttack: (
+    kind: 'DESTROY_HARVESTER' | 'WILD_MAKER_ATTACK',
+    targetAreaId?: string,
+  ) => void;
+  readonly onDismissOldMan: () => void;
+  readonly onToggleDrYuehLoyalty: () => void;
+  readonly onToggleStretchGoalLeader: (
+    leader: 'IAKIN_NEFUD' | 'LADY_FENRING',
+  ) => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -114,6 +127,12 @@ export function RoundTab({
   onAdjustAtreidesDice,
   onToggleEyesOfIbad,
   onOpenGuidedSetup,
+  onSummonOldMan,
+  onMoveOldMan,
+  onExecuteOldManAttack,
+  onDismissOldMan,
+  onToggleDrYuehLoyalty,
+  onToggleStretchGoalLeader,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -295,6 +314,18 @@ export function RoundTab({
           </div>
         </div>
       </section>
+
+      {/* Stretch Goals Ativos (Possible Futures & Old Man of the Desert) — oculto no Jogo Base Puro */}
+      <StretchGoalsActivePanel
+        controller={controller}
+        session={session}
+        onSummonOldMan={onSummonOldMan}
+        onMoveOldMan={onMoveOldMan}
+        onExecuteOldManAttack={onExecuteOldManAttack}
+        onDismissOldMan={onDismissOldMan}
+        onToggleDrYuehLoyalty={onToggleDrYuehLoyalty}
+        onToggleStretchGoalLeader={onToggleStretchGoalLeader}
+      />
 
       {/* Cartas Táticas: [HS] e [TS] */}
       <section className="dune-card rounded-2xl p-4 space-y-3">

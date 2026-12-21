@@ -506,12 +506,91 @@ export interface ExpansionModuleSpec {
   readonly setupStepsPt: readonly string[];
 }
 
+export type GameModeId = 'CORE_PURE' | 'SOLO_EXPANDED';
+
+export type ExpansionAutomationMode = 'AUTO' | 'ASSISTED';
+
+export type AppControlPresetId = 'FULL_APP' | 'BOT_AND_TRACKERS' | 'CUSTOM';
+
+export interface AppControlsConfig {
+  /** Baralhos do Bot gerenciados digitalmente no app (vs físicos na mesa) */
+  readonly botDecks: boolean;
+  /** Peças das expansões controladas no Mapa SVG do app (vs apenas na mesa física) */
+  readonly expansionMapPieces: boolean;
+  /** Tabuleiros auxiliares digitais (Smugglers Board/Die, Heighliners, Desert War Tokens) */
+  readonly auxiliaryBoards: boolean;
+  /** Bot calcula e aplica decisões das expansões automaticamente (vs lembrete guiado) */
+  readonly expansionBotAutomation: boolean;
+}
+
+export type PossibleFuturesPrimaryScenario =
+  | 'NONE'
+  | 'PF1_LONG_LIVE_THE_DUKE'
+  | 'PF2_MASTER_OF_ASSASSINS'
+  | 'PF3_JUDGE_OF_THE_CHANGE'
+  | 'PF4_BARON_IS_DEAD';
+
+export interface PossibleFuturesConfig {
+  readonly primaryScenario: PossibleFuturesPrimaryScenario;
+  /** #5 The Swordmaster of Ginaz (Duncan Idaho) — combinável com qualquer cenário */
+  readonly includeDuncan: boolean;
+  /** #6 The Redemption of Dr. Yueh — combinável com qualquer cenário */
+  readonly includeYueh: boolean;
+  /** #7 The Princess Steps In (Princess Irulan substitui Mohiam) — combinável */
+  readonly includeIrulan: boolean;
+  /** Regra opcional: Old Man of the Desert (verme colossal de Setor inteiro) */
+  readonly oldManOfTheDesert: boolean;
+}
+
+export type OuterSectorId = 'OUTER_NW' | 'OUTER_NE' | 'OUTER_SE' | 'OUTER_SW';
+
+export interface OldManOfTheDesertState {
+  readonly activeSector: OuterSectorId | null;
+  readonly storedSandworms: number;
+}
+
+export interface StretchGoalsSessionState {
+  readonly oldMan: OldManOfTheDesertState;
+  readonly iakinNefudInPlay: boolean;
+  readonly ladyFenringInPlay: boolean;
+  readonly drYuehLoyalty: 'ATREIDES' | 'HARKONNEN';
+}
+
+export const DEFAULT_APP_CONTROLS: AppControlsConfig = {
+  botDecks: true,
+  expansionMapPieces: true,
+  auxiliaryBoards: true,
+  expansionBotAutomation: true,
+};
+
+export const DEFAULT_POSSIBLE_FUTURES_CONFIG: PossibleFuturesConfig = {
+  primaryScenario: 'NONE',
+  includeDuncan: false,
+  includeYueh: false,
+  includeIrulan: false,
+  oldManOfTheDesert: false,
+};
+
+export const DEFAULT_STRETCH_GOALS_STATE: StretchGoalsSessionState = {
+  oldMan: {
+    activeSector: null,
+    storedSandworms: 0,
+  },
+  iakinNefudInPlay: false,
+  ladyFenringInPlay: false,
+  drYuehLoyalty: 'ATREIDES',
+};
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
   readonly soundEnabled: boolean;
   readonly botBrain: BotBrainId;
   readonly botDeckMode: BotDeckMode;
+  readonly gameMode: GameModeId;
+  readonly expansionAutomationMode: ExpansionAutomationMode;
+  readonly appControls: AppControlsConfig;
   readonly expansions: ExpansionsConfig;
+  readonly possibleFutures: PossibleFuturesConfig;
 }
 
 export interface GameSession {
@@ -544,6 +623,7 @@ export interface GameSession {
   readonly feydEnteredEarly: boolean;
   readonly brainPlan: BrainPlan | null;
   readonly atreides: AtreidesState;
+  readonly stretchGoals: StretchGoalsSessionState;
   readonly matchLog: readonly MatchLogEntry[];
   readonly board: BoardState;
   readonly config: GameConfig;

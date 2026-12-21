@@ -720,7 +720,8 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
       page.getByText(/Setup Zero-Manual · Mahdi Solo \(Passo 1\/6\)/i),
     ).toBeVisible();
 
-    // Passo 1: Ativa expansão The Smugglers e confirma passo de preparação dinâmico
+    // Passo 1: Ativa modo Solo Expandido, liga expansão The Smugglers e confirma passo dinâmico
+    await page.getByRole('button', { name: /Solo Expandido \(Modular\)/i }).click();
     await page.getByRole('button', { name: /The Smugglers/i }).click();
     await expect(
       page.getByText(/Expansões Ativas nesta Partida \(1\/4\)/i),
@@ -830,6 +831,79 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     await switchTab(page, /Regras/i, /Regras/i);
     await page.getByRole('button', { name: /Histórico \(/i }).click();
     await expect(page.getByText(/Coriolis Storm em Carthag/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
+
+  test('Onda 4A: Seletor de Modo/Controle no App, Stretch Goals (Possible Futures #1 + #6 Dr. Yueh + Old Man) e retorno limpo ao Core Puro', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // No Jogo Base Puro (padrão), chip do topo mostra "Core Puro" e painel de Stretch Goals NÃO existe
+    await expect(page.getByRole('button', { name: /Core Puro/i })).toBeVisible();
+    await expect(page.getByTestId('stretch-goals-active-panel')).toHaveCount(0);
+
+    // Abrir seletor pelo chip de Modo no topo
+    await page.getByRole('button', { name: /Core Puro/i }).click();
+    await expect(page.getByTestId('mode-and-controls-selector')).toBeVisible();
+
+    // Testar preset de controle no App ("Só Bot & Trackers" -> "App Completo")
+    await page.getByRole('button', { name: /Só Bot & Trackers/i }).click();
+    await page.getByRole('button', { name: /App Completo/i }).click();
+
+    // Ativar Solo Expandido -> Stretch Goals -> PF #1 + PF #6 (Dr. Yueh) + Old Man of the Desert
+    const selector = page.getByTestId('mode-and-controls-selector');
+    await selector.getByRole('button', { name: /Solo Expandido \(Modular\)/i }).click();
+    await selector
+      .getByRole('button', { name: /Stretch Goals \(Possible Futures/i })
+      .click();
+    const sgConfig = page.getByTestId('stretch-goals-config-panel');
+    await expect(sgConfig).toBeVisible();
+
+    await sgConfig.getByRole('button', { name: /#1 · Long Live the Duke/i }).click();
+    await sgConfig.getByRole('button', { name: /#6 · Dr\. Yueh/i }).click();
+    await sgConfig
+      .getByRole('button', { name: /Old Man of the Desert \(Opcional\)/i })
+      .click();
+
+    // Fechar Setup e verificar painel ativo de Stretch Goals na tela principal
+    await page.getByRole('button', { name: /^Fechar$/ }).click();
+    await expect(page.getByRole('button', { name: /Expandido · 1 exp\./i })).toBeVisible();
+
+    const sgPanel = page.getByTestId('stretch-goals-active-panel');
+    await expect(sgPanel).toBeVisible();
+    await expect(sgPanel.getByText('Duke Leto')).toBeVisible();
+    await expect(sgPanel.getByText('Piter De Vries')).toBeVisible();
+    await expect(sgPanel.getByTestId('old-man-desert-panel')).toBeVisible();
+
+    // Testar alternância de lealdade do Dr. Yueh (PF #6)
+    await sgPanel.getByRole('button', { name: /Lealdade: ATREIDES/i }).click();
+    await expect(
+      sgPanel.getByRole('button', { name: /Lealdade: HARKONNEN/i }),
+    ).toBeVisible();
+
+    // Voltar para Jogo Base Puro em Regras & Config e confirmar isolamento visual 100% limpo
+    await switchTab(page, /Regras/i, /Regras/i);
+    await page.getByRole('button', { name: /Jogo Base Puro \(Core\)/i }).click();
+    await expect(page.getByRole('button', { name: /Core Puro/i })).toBeVisible();
+
+    await switchTab(page, /Round/i, /Round/i);
+    await expect(page.getByTestId('stretch-goals-active-panel')).toHaveCount(0);
 
     expect(consoleErrors).toEqual([]);
     const hasHorizontalOverflow = await page.evaluate(

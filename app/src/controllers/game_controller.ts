@@ -107,6 +107,24 @@ import {
   rollCoriolisCombatDice,
 } from '../logic/coriolis_storm';
 import {
+  POSSIBLE_FUTURES_SCENARIOS,
+  applyGameModeToSession,
+  buildControlsForPreset,
+  canSummonOldManOfTheDesert,
+  countSandwormsOnBoard,
+  detectAppControlPreset,
+  dismissOldManForDesertHazards,
+  executeOldManAttack,
+  getActivePossibleFuturesLeaders,
+  moveOldManSector,
+  summonOldManOfTheDesert,
+  syncBotDecksForPossibleFutures,
+  toggleDrYuehLoyalty,
+  toggleStretchGoalLeaderInPlay,
+  type PossibleFuturesLeaderSpec,
+  type PossibleFuturesScenarioSpec,
+} from '../logic/expansions/stretch_goals';
+import {
   getAtreidesReachOptions,
   moveAtreidesLegion,
   type AtreidesReachOptions,
@@ -176,6 +194,8 @@ import type {
 } from '../models/board';
 import type {
   ActionDieFace,
+  AppControlPresetId,
+  AppControlsConfig,
   AtreidesLeaderSpec,
   BotBrainId,
   BotBrainProfile,
@@ -187,9 +207,11 @@ import type {
   CasualtyAllocationResult,
   CombatPowerResult,
   CombatStrip,
+  ExpansionAutomationMode,
   ExpansionKey,
   ExpansionModuleSpec,
   GameConfig,
+  GameModeId,
   GameSession,
   HarkonnenNamedLeader,
   ImperiumBanSpec,
@@ -197,7 +219,9 @@ import type {
   ImperiumStep,
   LegionComposition,
   MentatResolutionMode,
+  OuterSectorId,
   PlanningDeckSide,
+  PossibleFuturesConfig,
   PrescienceCardSpec,
   PrescienceEvaluation,
   PrescienceId,
@@ -280,9 +304,52 @@ export interface GameController {
     readonly session: GameSession;
   }>;
   setBotDeckMode(session: GameSession, mode: BotDeckMode): Promise<GameSession>;
+  setGameMode(session: GameSession, mode: GameModeId): Promise<GameSession>;
+  setExpansionAutomationMode(
+    session: GameSession,
+    mode: ExpansionAutomationMode,
+  ): Promise<GameSession>;
+  applyAppControlPreset(
+    session: GameSession,
+    preset: Exclude<AppControlPresetId, 'CUSTOM'>,
+  ): Promise<GameSession>;
+  toggleAppControl(
+    session: GameSession,
+    key: keyof AppControlsConfig,
+  ): Promise<GameSession>;
+  detectAppControlPreset(session: GameSession): AppControlPresetId;
   toggleExpansion(
     session: GameSession,
     key: ExpansionKey,
+  ): Promise<GameSession>;
+  setPossibleFuturesConfig(
+    session: GameSession,
+    patch: Partial<PossibleFuturesConfig>,
+  ): Promise<GameSession>;
+  getPossibleFuturesScenarios(): readonly PossibleFuturesScenarioSpec[];
+  getActivePossibleFuturesLeaders(
+    session: GameSession,
+  ): readonly PossibleFuturesLeaderSpec[];
+  canSummonOldMan(session: GameSession): boolean;
+  countSandwormsOnBoard(session: GameSession): number;
+  summonOldMan(
+    session: GameSession,
+    sector: OuterSectorId,
+  ): Promise<GameSession>;
+  moveOldMan(
+    session: GameSession,
+    nextSector: OuterSectorId,
+  ): Promise<GameSession>;
+  executeOldManAttack(
+    session: GameSession,
+    kind: 'DESTROY_HARVESTER' | 'WILD_MAKER_ATTACK',
+    targetAreaId?: string,
+  ): Promise<GameSession>;
+  dismissOldMan(session: GameSession): Promise<GameSession>;
+  toggleDrYuehLoyalty(session: GameSession): Promise<GameSession>;
+  toggleStretchGoalLeader(
+    session: GameSession,
+    leader: 'IAKIN_NEFUD' | 'LADY_FENRING',
   ): Promise<GameSession>;
   getExpansionCatalog(): readonly ExpansionModuleSpec[];
   getZeroManualSetupGuide(session: GameSession): ZeroManualSetupGuide;
@@ -747,36 +814,178 @@ export function createGameController(
     setBotDeckMode(session, mode) {
       const next: GameSession = {
         ...session,
-        config: { ...session.config, botDeckMode: mode },
+        config: {
+          ...session.config,
+          botDeckMode: mode,
+          appControls: {
+            ...session.config.appControls,
+            botDecks: mode === 'DIGITAL',
+          },
+        },
       };
       return persist(next);
+    },
+
+    setGameMode(session, mode) {
+      const updated = applyGameModeToSession(session, mode);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+
+    setExpansionAutomationMode(session, mode) {
+      const next: GameSession = {
+        ...session,
+        config: {
+          ...session.config,
+          expansionAutomationMode: mode,
+          appControls: {
+            ...session.config.appControls,
+            expansionBotAutomation: mode === 'AUTO',
+          },
+        },
+      };
+      return persist(next);
+    },
+
+    applyAppControlPreset(session, preset) {
+      const controls = buildControlsForPreset(preset);
+      const next: GameSession = {
+        ...session,
+        config: {
+          ...session.config,
+          appControls: controls,
+          botDeckMode: controls.botDecks ? 'DIGITAL' : 'PHYSICAL',
+          expansionAutomationMode: controls.expansionBotAutomation
+            ? 'AUTO'
+            : 'ASSISTED',
+        },
+      };
+      return persist(next);
+    },
+
+    toggleAppControl(session, key) {
+      const nextControls: AppControlsConfig = {
+        ...session.config.appControls,
+        [key]: !session.config.appControls[key],
+      };
+      const next: GameSession = {
+        ...session,
+        config: {
+          ...session.config,
+          appControls: nextControls,
+          botDeckMode: nextControls.botDecks ? 'DIGITAL' : 'PHYSICAL',
+          expansionAutomationMode: nextControls.expansionBotAutomation
+            ? 'AUTO'
+            : 'ASSISTED',
+        },
+      };
+      return persist(next);
+    },
+
+    detectAppControlPreset(session) {
+      return detectAppControlPreset(session.config.appControls);
     },
 
     toggleExpansion(session, key) {
       const enabled = !session.config.expansions[key];
       const spec = EXPANSION_MODULES_CATALOG.find((m) => m.key === key);
-      const updated: GameSession = {
+      const nextExpansions = {
+        ...session.config.expansions,
+        [key]: enabled,
+      };
+      const anyEnabled =
+        nextExpansions.stretchGoals ||
+        nextExpansions.smugglers ||
+        nextExpansions.desertWar ||
+        nextExpansions.spacingGuild;
+      const baseUpdated: GameSession = {
         ...session,
         config: {
           ...session.config,
-          expansions: {
-            ...session.config.expansions,
-            [key]: enabled,
-          },
+          gameMode: anyEnabled ? 'SOLO_EXPANDED' : 'CORE_PURE',
+          expansions: nextExpansions,
         },
       };
+      const synced =
+        key === 'stretchGoals'
+          ? syncBotDecksForPossibleFutures(baseUpdated)
+          : baseUpdated;
       const logged = appendMatchLog(
-        updated,
+        synced,
         'ROUND',
         `Expansão ${spec?.namePt ?? key}: ${enabled ? 'ATIVADA' : 'desativada'} no setup.`,
       );
       return persist(logged);
     },
 
+    setPossibleFuturesConfig(session, patch) {
+      const nextPf: PossibleFuturesConfig = {
+        ...session.config.possibleFutures,
+        ...patch,
+      };
+      const updated: GameSession = {
+        ...session,
+        config: {
+          ...session.config,
+          gameMode: 'SOLO_EXPANDED',
+          expansions: {
+            ...session.config.expansions,
+            stretchGoals: true,
+          },
+          possibleFutures: nextPf,
+        },
+      };
+      const synced = syncBotDecksForPossibleFutures(updated);
+      const logged = appendMatchLog(
+        synced,
+        'ROUND',
+        `Stretch Goals atualizado: Possible Futures (${nextPf.primaryScenario})${nextPf.includeDuncan ? ' + Duncan (#5)' : ''}${nextPf.includeYueh ? ' + Dr. Yueh (#6)' : ''}${nextPf.includeIrulan ? ' + Irulan (#7)' : ''}${nextPf.oldManOfTheDesert ? ' + Old Man of the Desert' : ''}.`,
+      );
+      return persist(logged);
+    },
+
+    getPossibleFuturesScenarios: () => POSSIBLE_FUTURES_SCENARIOS,
+    getActivePossibleFuturesLeaders: (session) =>
+      getActivePossibleFuturesLeaders(session.config),
+    canSummonOldMan: canSummonOldManOfTheDesert,
+    countSandwormsOnBoard: (session) => countSandwormsOnBoard(session.board),
+    summonOldMan(session, sector) {
+      const updated = summonOldManOfTheDesert(session, sector);
+      if (updated === session) return Promise.resolve(session);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    moveOldMan(session, nextSector) {
+      const updated = moveOldManSector(session, nextSector);
+      if (updated === session) return Promise.resolve(session);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    executeOldManAttack(session, kind, targetAreaId) {
+      const updated = executeOldManAttack(session, kind, targetAreaId);
+      if (updated === session) return Promise.resolve(session);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    dismissOldMan(session) {
+      const updated = dismissOldManForDesertHazards(session);
+      if (updated === session) return Promise.resolve(session);
+      return persist(updated);
+    },
+    toggleDrYuehLoyalty(session) {
+      return persist(toggleDrYuehLoyalty(session));
+    },
+    toggleStretchGoalLeader(session, leader) {
+      return persist(toggleStretchGoalLeaderInPlay(session, leader));
+    },
+
     getExpansionCatalog: () => EXPANSION_MODULES_CATALOG,
 
     getZeroManualSetupGuide: (session) =>
-      buildZeroManualSetupGuide(session.config.expansions),
+      buildZeroManualSetupGuide(
+        session.config.expansions,
+        session.config.possibleFutures,
+      ),
 
     drawRandomPrescienceForSetup(session, count = 2) {
       let nextAtreides = session.atreides;
