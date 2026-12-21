@@ -30,6 +30,7 @@ import type {
   LegionComposition,
 } from '../../../models/game';
 import {
+  DESERT_WAR_MINI_ASSETS,
   MiniThumb,
   SMUGGLERS_MINI_ASSETS,
   UNIT_MINI_ASSETS,
@@ -194,21 +195,18 @@ export function MapTab({
 
   function handleCycleAirZone(azId: AirZoneId) {
     const current = session.board.airZones[azId];
-    const smgPiecesOn =
-      session.config.expansions.smugglers &&
-      session.config.appControls.expansionMapPieces;
-    const smgExtra: AirVehicleType =
-      smgPiecesOn && session.smugglers.status === 'NEUTRAL'
-        ? 'SMUGGLER_CARRYALL'
-        : smgPiecesOn && session.smugglers.status === 'ALLIED'
-          ? 'SMUGGLER_ORNITHOPTER'
-          : null;
-
-    let next: AirVehicleType;
-    if (current === null) next = 'CARRYALL';
-    else if (current === 'CARRYALL') next = 'ORNITHOPTER';
-    else if (current === 'ORNITHOPTER' && smgExtra) next = smgExtra;
-    else next = null;
+    const mapExpOn = session.config.appControls.expansionMapPieces;
+    const cycle: AirVehicleType[] = [null, 'CARRYALL', 'ORNITHOPTER'];
+    if (session.config.expansions.desertWar && mapExpOn) {
+      cycle.push('ESCORT_ORNITHOPTER');
+    }
+    if (session.config.expansions.smugglers && mapExpOn) {
+      if (session.smugglers.status === 'NEUTRAL') cycle.push('SMUGGLER_CARRYALL');
+      else if (session.smugglers.status === 'ALLIED')
+        cycle.push('SMUGGLER_ORNITHOPTER');
+    }
+    const idx = cycle.indexOf(current);
+    const next = cycle[(idx + 1) % cycle.length] ?? null;
 
     onPreviewDecisionChange(null);
     onSetAirZone(azId, next);
@@ -929,6 +927,50 @@ export function MapTab({
               />
             </div>
           </div>
+
+          {session.config.expansions.desertWar &&
+            session.config.appControls.expansionMapPieces && (
+              <div className="rounded-xl border border-orange-800/60 bg-orange-950/20 p-3 space-y-1.5">
+                <p className="text-xs font-bold uppercase text-orange-300">
+                  The Desert War · Desert Troopers em {selectedSpec.name}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <MiniStepper
+                    label="Suspensor Troopers"
+                    miniSrc={DESERT_WAR_MINI_ASSETS.suspensorTrooper}
+                    value={selectedState.suspensorTroopers ?? 0}
+                    onChange={(v) =>
+                      onUpdateArea(selectedSpec.id, {
+                        ...selectedState,
+                        suspensorTroopers: Math.min(6, v),
+                      })
+                    }
+                  />
+                  <MiniStepper
+                    label="Rocket Launchers"
+                    miniSrc={DESERT_WAR_MINI_ASSETS.fremenRocketLauncher}
+                    value={selectedState.rocketLaunchers ?? 0}
+                    onChange={(v) =>
+                      onUpdateArea(selectedSpec.id, {
+                        ...selectedState,
+                        rocketLaunchers: Math.min(6, v),
+                      })
+                    }
+                  />
+                  <MiniStepper
+                    label="Fremen Sandriders"
+                    miniSrc={DESERT_WAR_MINI_ASSETS.fremenSandrider}
+                    value={selectedState.sandriders ?? 0}
+                    onChange={(v) =>
+                      onUpdateArea(selectedSpec.id, {
+                        ...selectedState,
+                        sandriders: Math.min(2, v),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
         </section>
       )}
     </div>

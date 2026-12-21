@@ -1,4 +1,4 @@
-import type { BoardState } from './board';
+import type { BoardState, FremenCampSymbol } from './board';
 
 export type RoundPhase =
   | 'ROUND_START'
@@ -589,6 +589,26 @@ export const DEFAULT_SMUGGLERS_STATE: SmugglersSessionState = {
   smugglerDieUsed: false,
 };
 
+export interface DesertWarSessionState {
+  /** Desert War tokens colocados nos slots vazios do TSMF na Fase 1 (0..4) */
+  readonly harkonnenTokensTotal: number;
+  readonly harkonnenTokensSpent: number;
+  /** Fremen Camps removidos permanentemente do jogo para +1 Prescience após destruir Harvester com Rocket Launcher */
+  readonly removedFremenCamps: readonly FremenCampSymbol[];
+  /** Carta de Líder Sandriders (caixa Desert Power) gasta neste round */
+  readonly sandridersCardSpent: boolean;
+  /** Área onde o Escort Ornithopter se juntou a uma Legião Harkonnen como Generic Leader de 2 hits */
+  readonly escortInLegionAreaId: string | null;
+}
+
+export const DEFAULT_DESERT_WAR_STATE: DesertWarSessionState = {
+  harkonnenTokensTotal: 4,
+  harkonnenTokensSpent: 0,
+  removedFremenCamps: [],
+  sandridersCardSpent: false,
+  escortInLegionAreaId: null,
+};
+
 export const DEFAULT_APP_CONTROLS: AppControlsConfig = {
   botDecks: true,
   expansionMapPieces: true,
@@ -658,6 +678,7 @@ export interface GameSession {
   readonly atreides: AtreidesState;
   readonly stretchGoals: StretchGoalsSessionState;
   readonly smugglers: SmugglersSessionState;
+  readonly desertWar: DesertWarSessionState;
   readonly matchLog: readonly MatchLogEntry[];
   readonly board: BoardState;
   readonly config: GameConfig;

@@ -981,4 +981,62 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Onda 5A (The Desert War): ativa expansão, posiciona Fremen Camp + Rocket Launchers, rola ataque especial e gasta Desert War Token do Bot', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    await expect(page.getByTestId('desert-war-panel')).toHaveCount(0);
+
+    // Ativar Solo Expandido + The Desert War
+    await page.getByRole('button', { name: /Core Puro/i }).click();
+    const selector = page.getByTestId('mode-and-controls-selector');
+    await selector.getByRole('button', { name: /Solo Expandido \(Modular\)/i }).click();
+    await selector.getByRole('button', { name: /The Desert War/i }).click();
+    await page.getByRole('button', { name: /^Fechar$/ }).click();
+
+    const dwPanel = page.getByTestId('desert-war-panel');
+    await expect(dwPanel).toBeVisible();
+    await expect(dwPanel.getByText(/Tokens Bot: 4\/4/i)).toBeVisible();
+
+    // Posicionar Fremen Camp (KH) + Deploy 3 Rocket Launchers
+    await dwPanel.getByRole('button', { name: /Posicionar Camp/i }).click();
+    await expect(dwPanel.getByText(/Camp KH:/i)).toBeVisible();
+    await dwPanel.getByRole('button', { name: /\+3 Rocket Launchers/i }).click();
+    await expect(dwPanel.getByText(/Rockets: 3\/6/i)).toBeVisible();
+
+    // Rolar Ataque Especial de Rocket Launchers
+    await dwPanel.getByRole('button', { name: /Rolar Ataque/i }).click();
+    await expect(page.getByTestId('rocket-attack-result')).toBeVisible();
+
+    // Gastar 1 Desert War Token do Bot e alternar Sandriders Leader Card
+    await dwPanel
+      .getByRole('button', { name: /Gastar 1 Desert War Token/i })
+      .click();
+    await expect(dwPanel.getByText(/Tokens Bot: 3\/4/i)).toBeVisible();
+    await dwPanel.getByRole('button', { name: /Pronta/i }).click();
+    await expect(dwPanel.getByRole('button', { name: /Gasta/i })).toBeVisible();
+
+    // Fase 1b no Mapa promove automaticamente 1 Ornithopter para Escort Ornithopter (EO)
+    await switchTab(page, /Mapa/i, /Mapa/i);
+    await page.getByRole('button', { name: /1b Veículos Ar/i }).click();
+    await expect(page.getByText(/Escort Ornithopter/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

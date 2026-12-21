@@ -1,6 +1,7 @@
 import type { BoardState } from '../models/board';
 import {
   DEFAULT_APP_CONTROLS,
+  DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
@@ -41,7 +42,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 13,
+    schemaVersion: 14,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -118,6 +119,13 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       drYuehLoyalty: model.stretchGoals.drYuehLoyalty,
     },
     smugglers: { ...model.smugglers },
+    desertWar: {
+      harkonnenTokensTotal: model.desertWar.harkonnenTokensTotal,
+      harkonnenTokensSpent: model.desertWar.harkonnenTokensSpent,
+      removedFremenCamps: [...model.desertWar.removedFremenCamps],
+      sandridersCardSpent: model.desertWar.sandridersCardSpent,
+      escortInLegionAreaId: model.desertWar.escortInLegionAreaId,
+    },
     matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
       areas: Object.fromEntries(
@@ -134,6 +142,16 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
               : {}),
             hasWormsign: area.hasWormsign,
             hasSandworm: area.hasSandworm,
+            ...(area.fremenCampSymbol
+              ? { fremenCampSymbol: area.fremenCampSymbol }
+              : {}),
+            ...(area.suspensorTroopers
+              ? { suspensorTroopers: area.suspensorTroopers }
+              : {}),
+            ...(area.rocketLaunchers
+              ? { rocketLaunchers: area.rocketLaunchers }
+              : {}),
+            ...(area.sandriders ? { sandriders: area.sandriders } : {}),
             settlementDestroyed: area.settlementDestroyed,
             sietchRank: area.sietchRank,
           },
@@ -245,6 +263,15 @@ export function trySessionWireToModel(
     smugglers: parsed.smugglers
       ? { ...parsed.smugglers }
       : DEFAULT_SMUGGLERS_STATE,
+    desertWar: parsed.desertWar
+      ? {
+          harkonnenTokensTotal: parsed.desertWar.harkonnenTokensTotal,
+          harkonnenTokensSpent: parsed.desertWar.harkonnenTokensSpent,
+          removedFremenCamps: [...parsed.desertWar.removedFremenCamps],
+          sandridersCardSpent: parsed.desertWar.sandridersCardSpent,
+          escortInLegionAreaId: parsed.desertWar.escortInLegionAreaId,
+        }
+      : DEFAULT_DESERT_WAR_STATE,
     matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
     config: (() => {

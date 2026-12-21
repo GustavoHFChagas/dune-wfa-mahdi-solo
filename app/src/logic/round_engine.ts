@@ -1,6 +1,7 @@
 import {
   CANONICAL_TACTICAL_DECK,
   DEFAULT_APP_CONTROLS,
+  DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
@@ -24,6 +25,10 @@ import {
   addRoundStartReinforcementsToDecks,
   createInitialBotDecks,
 } from './bot_planning_decks';
+import {
+  cleanupRoundEndDesertWar,
+  refreshDesertWarTokensForPhase1,
+} from './expansions/desert_war';
 import {
   applyRoundStartSmugglers,
   cleanupRoundEndSmugglers,
@@ -86,6 +91,7 @@ export function createInitialGameSession(
     atreides: createInitialAtreidesState(),
     stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
     smugglers: DEFAULT_SMUGGLERS_STATE,
+    desertWar: DEFAULT_DESERT_WAR_STATE,
     matchLog: [],
     board: createInitialBoardState(),
     config: {
@@ -111,6 +117,12 @@ export function setPhase(session: GameSession, phase: RoundPhase): GameSession {
   const next = { ...session, phase };
   if (phase === 'DESERT_HAZARDS' && session.phase !== 'DESERT_HAZARDS') {
     return dismissOldManForDesertHazards(next);
+  }
+  if (
+    phase === 'ACTION_RESOLUTION' &&
+    session.phase !== 'ACTION_RESOLUTION'
+  ) {
+    return refreshDesertWarTokensForPhase1(next);
   }
   return next;
 }
@@ -340,7 +352,7 @@ export function finishRoundAndStartNext(
 ): GameSession {
   const nextSupremacy = Math.min(10, session.supremacy + 1);
   const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
-  return cleanupRoundEndSmugglers({
+  return cleanupRoundEndDesertWar(cleanupRoundEndSmugglers({
     ...session,
     round: session.round + 1,
     phase: 'ROUND_START',
@@ -378,7 +390,7 @@ export function finishRoundAndStartNext(
         AZ_CENTRAL_W: null,
       },
     },
-  });
+  }));
 }
 
 /**

@@ -665,6 +665,35 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onDefeatSmugglers={() =>
               applySessionUpdate(controller.defeatSmugglers(session))
             }
+            onPlaceFremenCamp={(areaId, symbol) =>
+              applySessionUpdate(
+                controller.placeFremenCamp(session, areaId, symbol),
+              )
+            }
+            onDeployRockets={(areaId, count) =>
+              applySessionUpdate(
+                controller.deployRocketLaunchersAtCamp(session, areaId, count),
+              )
+            }
+            onApplyRocketAttack={(sector, harvIds, airIds, sacrificeCampId) =>
+              applySessionUpdate(
+                controller.applyRocketLauncherAttack(
+                  session,
+                  sector,
+                  harvIds,
+                  airIds,
+                  sacrificeCampId,
+                ),
+              )
+            }
+            onSpendBotDesertWarToken={(autoApply) =>
+              applySessionUpdate(
+                controller.spendBotDesertWarToken(session, autoApply),
+              )
+            }
+            onToggleSandridersCard={() =>
+              applySessionUpdate(controller.toggleSandridersCard(session))
+            }
           />
         )}
 

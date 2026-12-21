@@ -82,6 +82,13 @@ export const SMUGGLERS_MINI_ASSETS = {
   smugglerCarryall: assetUrl('minis/smuggler-carryall.webp'),
 } as const;
 
+export const DESERT_WAR_MINI_ASSETS = {
+  suspensorTrooper: assetUrl('minis/suspensor-trooper.webp'),
+  escortOrnithopter: assetUrl('minis/escort-ornithopter.webp'),
+  fremenSandrider: assetUrl('minis/fremen-sandrider.webp'),
+  fremenRocketLauncher: assetUrl('minis/fremen-rocket-launcher.webp'),
+} as const;
+
 interface MiniThumbProps {
   readonly src: string;
   readonly alt: string;

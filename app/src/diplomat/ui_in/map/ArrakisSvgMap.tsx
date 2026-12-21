@@ -819,6 +819,72 @@ export function ArrakisSvgMap({
                     </g>
                   )}
 
+                  {/* Fremen Camp (expansão The Desert War) */}
+                  {state.fremenCampSymbol && (
+                    <g transform={`translate(${area.x + 13}, ${area.y + 11})`}>
+                      <rect
+                        x="-9"
+                        y="-6"
+                        width="18"
+                        height="11"
+                        rx="2.5"
+                        fill="#065f46"
+                        stroke="#6ee7b7"
+                        strokeWidth="1.1"
+                      />
+                      <text
+                        x="0"
+                        y="2.4"
+                        textAnchor="middle"
+                        fontSize="6.5"
+                        fontWeight="900"
+                        fill="#ecfdf5"
+                      >
+                        {state.fremenCampSymbol}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Desert Troopers (Suspensors / Rockets / Sandriders) */}
+                  {((state.suspensorTroopers ?? 0) > 0 ||
+                    (state.rocketLaunchers ?? 0) > 0 ||
+                    (state.sandriders ?? 0) > 0) && (
+                    <g transform={`translate(${area.x}, ${area.y + 13})`}>
+                      <rect
+                        x="-14"
+                        y="-5.5"
+                        width="28"
+                        height="10.5"
+                        rx="3"
+                        fill="#1c1917"
+                        stroke="#fb923c"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x="0"
+                        y="2.2"
+                        textAnchor="middle"
+                        fontSize="6.4"
+                        fontWeight="800"
+                        fill="#fed7aa"
+                      >
+                        {[
+                          (state.suspensorTroopers ?? 0) > 0
+                            ? `ST${state.suspensorTroopers}`
+                            : '',
+                          (state.rocketLaunchers ?? 0) > 0
+                            ? `RL${state.rocketLaunchers}`
+                            : '',
+                          (state.sandriders ?? 0) > 0
+                            ? `SR${state.sandriders}`
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      </text>
+                    </g>
+                  )}
+
                   {/* Wormsign / Sandworm */}
                   {(state.hasWormsign || state.hasSandworm) && (
                     <g transform={`translate(${area.x + 13}, ${area.y - 10})`}>
@@ -865,22 +931,26 @@ export function ArrakisSvgMap({
                         ? '#1e3a8a'
                         : vehicle === 'ORNITHOPTER'
                           ? '#0369a1'
-                          : vehicle === 'SMUGGLER_CARRYALL'
-                            ? '#92400e'
-                            : vehicle === 'SMUGGLER_ORNITHOPTER'
-                              ? '#047857'
-                              : '#1d4ed8'
+                          : vehicle === 'ESCORT_ORNITHOPTER'
+                            ? '#991b1b'
+                            : vehicle === 'SMUGGLER_CARRYALL'
+                              ? '#92400e'
+                              : vehicle === 'SMUGGLER_ORNITHOPTER'
+                                ? '#047857'
+                                : '#1d4ed8'
                     }
                     fillOpacity={vehicle ? 0.96 : 0.85}
                     stroke={
                       isHighlighted
                         ? '#fbbf24'
-                        : vehicle === 'SMUGGLER_CARRYALL' ||
-                            vehicle === 'SMUGGLER_ORNITHOPTER'
-                          ? '#fde047'
-                          : vehicle
-                            ? '#e0f2fe'
-                            : '#dbeafe'
+                        : vehicle === 'ESCORT_ORNITHOPTER'
+                          ? '#fca5a5'
+                          : vehicle === 'SMUGGLER_CARRYALL' ||
+                              vehicle === 'SMUGGLER_ORNITHOPTER'
+                            ? '#fde047'
+                            : vehicle
+                              ? '#e0f2fe'
+                              : '#dbeafe'
                     }
                     strokeWidth={isHighlighted ? 3 : 2}
                   />
@@ -889,6 +959,7 @@ export function ArrakisSvgMap({
                     y={az.y + 3.5}
                     textAnchor="middle"
                     fontSize={
+                      vehicle === 'ESCORT_ORNITHOPTER' ||
                       vehicle === 'SMUGGLER_CARRYALL' ||
                       vehicle === 'SMUGGLER_ORNITHOPTER'
                         ? '9'
@@ -903,11 +974,13 @@ export function ArrakisSvgMap({
                       ? 'C'
                       : vehicle === 'ORNITHOPTER'
                         ? 'O'
-                        : vehicle === 'SMUGGLER_CARRYALL'
-                          ? 'SC'
-                          : vehicle === 'SMUGGLER_ORNITHOPTER'
-                            ? 'SO'
-                            : 'AZ'}
+                        : vehicle === 'ESCORT_ORNITHOPTER'
+                          ? 'EO'
+                          : vehicle === 'SMUGGLER_CARRYALL'
+                            ? 'SC'
+                            : vehicle === 'SMUGGLER_ORNITHOPTER'
+                              ? 'SO'
+                              : 'AZ'}
                   </text>
                   <title>
                     {az.name} ({vehicle ?? 'Vazia'}) — clique para alternar Carryall / Ornithopter
