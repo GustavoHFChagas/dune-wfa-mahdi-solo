@@ -622,4 +622,84 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V3 PR 3B: controla Reinforcements Deck real (Fase 0 + Revelação Atreides) e executa Ação Mentat Automática', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByText('Dune: War for Arrakis')).toBeVisible();
+
+    // 1. Fase 0 compra 1 Harkonnen + 1 Corrino reais para o Reinforcements Deck
+    await page
+      .getByRole('button', { name: /Sortear \[HS\] \+ \[TS\]/i })
+      .click();
+
+    await switchTab(page, /Turno/i, /Bot/i);
+    await expect(
+      page.getByText(/Ação MENTAT Automática & Decks do Bot/i),
+    ).toBeVisible();
+    // 17/18 em ambos os baralhos após Fase 0
+    await expect(page.getByText('17/18')).toHaveCount(2);
+
+    // 2. Revelação voluntária Atreides adiciona +1 carta real ao Reinforcements Deck
+    await page
+      .getByRole('button', { name: /\+1 Revelação Atreides/i })
+      .click();
+    await expect(
+      page.getByText(/adicionada ao Reinforcements Deck \(3 cartas\)/i),
+    ).toBeVisible();
+
+    // 3. Executa Ação Mentat Automática (sorteia 2 cartas alternadas) e resolve a fila
+    await page
+      .getByRole('button', { name: /Sortear & Resolver Mentat \(Automático\)/i })
+      .click();
+    await expect(
+      page.getByText(/Fila de Resolução Mentat/i),
+    ).toBeVisible();
+
+    // Resolve todas as cartas pendentes na fila (inclusive eventuais cartas encadeadas)
+    let resolvedSoFar = 0;
+    for (let step = 0; step < 6; step += 1) {
+      if (
+        await page
+          .getByRole('button', { name: /Concluir Mentat/i })
+          .isVisible()
+      ) {
+        break;
+      }
+      await page
+        .getByRole('button', { name: /Resolvido na Mesa/i })
+        .first()
+        .click();
+      resolvedSoFar += 1;
+      await expect(page.getByText('Resolvida', { exact: true })).toHaveCount(
+        resolvedSoFar,
+      );
+    }
+
+    await expect(
+      page.getByRole('button', { name: /Concluir Mentat/i }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Concluir Mentat/i }).click();
+    await expect(page.getByText(/Fila de Resolução Mentat/i)).toBeHidden();
+
+    // Confirma registro no Histórico
+    await switchTab(page, /Regras/i, /Regras/i);
+    await page.getByRole('button', { name: /Histórico \(/i }).click();
+    await expect(page.getByText(/Ação Mentat \(/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

@@ -16,6 +16,10 @@ import {
   createInitialAtreidesState,
   resolveRoundEndAtreides,
 } from './atreides_prescience';
+import {
+  addRoundStartReinforcementsToDecks,
+  createInitialBotDecks,
+} from './bot_planning_decks';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
   drawRoundTacticalCards,
@@ -52,12 +56,14 @@ export function createInitialGameSession(
     unlockedBonusDice: 0,
     spentDice: [],
     spentLeaderCards: [],
+    activeMentat: null,
     lastRolledDie: null,
     lastRollRerolls: 0,
     regenerationTank: [null, null, null, null],
     recentlyExitedLeaders: [],
     reinforcementsDeckCount: 0,
     lastDiscardDeck: null,
+    botDecks: createInitialBotDecks(nextInt),
     tacticalDeck: shuffledDeck,
     tacticalDiscard: [],
     harvestingSectorCard: null,
@@ -75,6 +81,7 @@ export function createInitialGameSession(
       combatEndRule: 'OFFICIAL_HALF',
       soundEnabled: true,
       botBrain: 'MAHDI',
+      botDeckMode: 'DIGITAL',
     },
   };
 }
@@ -90,8 +97,23 @@ export function advancePhase(session: GameSession): GameSession {
   return { ...session, phase: next };
 }
 
-export function drawRoundStartSetup(session: GameSession): GameSession {
+export function drawRoundStartSetup(
+  session: GameSession,
+  nextInt: (maxExclusive: number) => number = () => 0,
+): GameSession {
   const draw = drawRoundTacticalCards(session.tacticalDeck, session.destroyedSietches);
+  if (session.config.botDeckMode === 'DIGITAL') {
+    const reinf = addRoundStartReinforcementsToDecks(session.botDecks, nextInt);
+    return {
+      ...session,
+      harvestingSectorCard: draw.harvestingSectorCard,
+      targetSietchCard: draw.targetSietchCard,
+      tacticalDeck: draw.remainingDeck,
+      tacticalDiscard: [...session.tacticalDiscard, ...draw.discardedCards],
+      botDecks: reinf.nextDecks,
+      reinforcementsDeckCount: reinf.nextDecks.reinforcementsDeck.length,
+    };
+  }
   return {
     ...session,
     harvestingSectorCard: draw.harvestingSectorCard,
@@ -310,6 +332,7 @@ export function finishRoundAndStartNext(
     unlockedBonusDice: 0,
     spentDice: [],
     spentLeaderCards: [],
+    activeMentat: null,
     lastRolledDie: null,
     lastRollRerolls: 0,
     recentlyExitedLeaders: [],

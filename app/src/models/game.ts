@@ -445,10 +445,51 @@ export interface StackingViolation {
   readonly excessUnits: number;
 }
 
+export type BotDeckMode = 'DIGITAL' | 'PHYSICAL';
+
+export interface BotPlanningDecksState {
+  /** Baralho House Harkonnen face-down (18 cartas físicas) */
+  readonly harkonnenDeck: readonly string[];
+  /** Baralho Corrino Ally face-down (18 cartas físicas) */
+  readonly corrinoDeck: readonly string[];
+  /** Pilha real de Reinforcements Deck do Bot (face-down) */
+  readonly reinforcementsDeck: readonly string[];
+  /** Pilha de descarte House Harkonnen (último elemento = topo) */
+  readonly harkonnenDiscard: readonly string[];
+  /** Pilha de descarte Corrino Ally (último elemento = topo) */
+  readonly corrinoDiscard: readonly string[];
+}
+
+export type MentatCardStatus =
+  | 'PENDING'
+  | 'APPLIED'
+  | 'SENT_TO_REINFORCEMENTS'
+  | 'SET_ASIDE_HAWAT';
+
+export interface MentatDrawnCardItem {
+  readonly instanceId: string;
+  readonly cardId: string;
+  readonly deck: PlanningDeckSide;
+  readonly status: MentatCardStatus;
+  readonly chainedFrom?: string;
+}
+
+export type MentatResolutionMode =
+  | 'REGULAR'
+  | 'THUFIR_HAWAT'
+  | 'GAIUS_HELEN_MOHIAM';
+
+export interface MentatResolutionState {
+  readonly mode: MentatResolutionMode;
+  readonly modeLabelPt: string;
+  readonly queue: readonly MentatDrawnCardItem[];
+}
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
   readonly soundEnabled: boolean;
   readonly botBrain: BotBrainId;
+  readonly botDeckMode: BotDeckMode;
 }
 
 export interface GameSession {
@@ -467,6 +508,8 @@ export interface GameSession {
   readonly recentlyExitedLeaders: readonly HarkonnenNamedLeader[];
   readonly reinforcementsDeckCount: number;
   readonly lastDiscardDeck: PlanningDeckSide | null;
+  readonly botDecks: BotPlanningDecksState;
+  readonly activeMentat: MentatResolutionState | null;
   readonly tacticalDeck: readonly TacticalCard[];
   readonly tacticalDiscard: readonly TacticalCard[];
   readonly harvestingSectorCard: TacticalCard | null;

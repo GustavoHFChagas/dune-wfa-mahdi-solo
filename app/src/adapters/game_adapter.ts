@@ -1,6 +1,18 @@
 import type { BoardState } from '../models/board';
-import type { AtreidesState, GameSession } from '../models/game';
+import type {
+  AtreidesState,
+  BotPlanningDecksState,
+  GameSession,
+} from '../models/game';
 import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
+
+const EMPTY_BOT_DECKS: BotPlanningDecksState = {
+  harkonnenDeck: [],
+  corrinoDeck: [],
+  reinforcementsDeck: [],
+  harkonnenDiscard: [],
+  corrinoDiscard: [],
+};
 
 const DEFAULT_ATREIDES_STATE: AtreidesState = {
   prescience: { kwisatzHaderach: 0, sandDwellers: 0, jihad: 0 },
@@ -17,7 +29,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -42,6 +54,26 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
     recentlyExitedLeaders: [...model.recentlyExitedLeaders],
     reinforcementsDeckCount: model.reinforcementsDeckCount,
     lastDiscardDeck: model.lastDiscardDeck,
+    botDecks: {
+      harkonnenDeck: [...model.botDecks.harkonnenDeck],
+      corrinoDeck: [...model.botDecks.corrinoDeck],
+      reinforcementsDeck: [...model.botDecks.reinforcementsDeck],
+      harkonnenDiscard: [...model.botDecks.harkonnenDiscard],
+      corrinoDiscard: [...model.botDecks.corrinoDiscard],
+    },
+    activeMentat: model.activeMentat
+      ? {
+          mode: model.activeMentat.mode,
+          modeLabelPt: model.activeMentat.modeLabelPt,
+          queue: model.activeMentat.queue.map((item) => ({
+            instanceId: item.instanceId,
+            cardId: item.cardId,
+            deck: item.deck,
+            status: item.status,
+            ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+          })),
+        }
+      : null,
     tacticalDeck: model.tacticalDeck.map((c) => ({ ...c })),
     tacticalDiscard: model.tacticalDiscard.map((c) => ({ ...c })),
     harvestingSectorCard: model.harvestingSectorCard
@@ -91,6 +123,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       combatEndRule: model.config.combatEndRule,
       soundEnabled: model.config.soundEnabled,
       botBrain: model.config.botBrain,
+      botDeckMode: model.config.botDeckMode,
     },
   };
 }
@@ -98,6 +131,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
 export function trySessionWireToModel(
   raw: unknown,
   fallbackBoard: BoardState,
+  fallbackBotDecks: BotPlanningDecksState = EMPTY_BOT_DECKS,
 ): GameSession | null {
   const result = gameSessionWireSchema.safeParse(raw);
   if (!result.success) {
@@ -141,6 +175,20 @@ export function trySessionWireToModel(
     recentlyExitedLeaders: parsed.recentlyExitedLeaders,
     reinforcementsDeckCount: parsed.reinforcementsDeckCount,
     lastDiscardDeck: parsed.lastDiscardDeck,
+    botDecks: parsed.botDecks ?? fallbackBotDecks,
+    activeMentat: parsed.activeMentat
+      ? {
+          mode: parsed.activeMentat.mode,
+          modeLabelPt: parsed.activeMentat.modeLabelPt,
+          queue: parsed.activeMentat.queue.map((item) => ({
+            instanceId: item.instanceId,
+            cardId: item.cardId,
+            deck: item.deck,
+            status: item.status,
+            ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+          })),
+        }
+      : null,
     tacticalDeck: parsed.tacticalDeck,
     tacticalDiscard: parsed.tacticalDiscard,
     harvestingSectorCard: parsed.harvestingSectorCard,
@@ -165,6 +213,7 @@ export function trySessionWireToModel(
       combatEndRule: parsed.config.combatEndRule,
       soundEnabled: parsed.config.soundEnabled ?? true,
       botBrain: parsed.config.botBrain ?? 'MAHDI',
+      botDeckMode: parsed.config.botDeckMode ?? 'DIGITAL',
     },
   };
 }

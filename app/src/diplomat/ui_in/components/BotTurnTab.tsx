@@ -13,6 +13,10 @@ import { ActionDieFaceIcon } from './DuneIcons';
 import { BotCardsCatalogPanel } from './BotCardsCatalogPanel';
 import { BotLeadersDashboard } from './BotLeadersDashboard';
 import {
+  BotMentatAutoPanel,
+  type MentatResolveAction,
+} from './BotMentatAutoPanel';
+import {
   ACTION_DIE_LABELS,
   LEADER_LABELS,
   TANK_SLOT_LABELS,
@@ -26,6 +30,7 @@ import {
   HARKONNEN_NAMED_LEADERS,
   MAX_SPENT_DICE_PER_FACE,
   type ActionDieFace,
+  type BotDeckMode,
   type GameSession,
   type HarkonnenNamedLeader,
   type PlanningDeckSide,
@@ -46,6 +51,17 @@ interface BotTurnTabProps {
   readonly onBeneGesseritGain: () => void;
   readonly onInjureLeader: (leader: HarkonnenNamedLeader) => void;
   readonly onAdjustReinforcements: (delta: number) => void;
+  readonly onVoluntaryRevealReinforcement: () => Promise<{
+    readonly accepted: boolean;
+    readonly reasonPt: string;
+  }>;
+  readonly onSetBotDeckMode: (mode: BotDeckMode) => void;
+  readonly onRunAutomatedMentat: () => void;
+  readonly onResolveMentatCard: (
+    instanceId: string,
+    action: MentatResolveAction,
+  ) => void;
+  readonly onClearActiveMentat: () => void;
   readonly onRecordDiscard: (side: PlanningDeckSide) => void;
   readonly onSetHawatCount: (count: number) => void;
   readonly onToggleSpentLeader: (leader: HarkonnenNamedLeader) => void;
@@ -70,6 +86,11 @@ export function BotTurnTab({
   onBeneGesseritGain,
   onInjureLeader,
   onAdjustReinforcements,
+  onVoluntaryRevealReinforcement,
+  onSetBotDeckMode,
+  onRunAutomatedMentat,
+  onResolveMentatCard,
+  onClearActiveMentat,
   onRecordDiscard,
   onSetHawatCount,
   onToggleSpentLeader,
@@ -169,7 +190,7 @@ export function BotTurnTab({
               <p className="text-xs text-stone-300">
                 {ACTION_DIE_LABELS[session.lastRolledDie].summary}
               </p>
-              <div className="pt-1.5">
+              <div className="pt-1.5 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenMapForDie(session.lastRolledDie!)}
@@ -178,6 +199,16 @@ export function BotTurnTab({
                   <Cpu className="h-3.5 w-3.5" />
                   Calcular {ACTION_DIE_LABELS[session.lastRolledDie].name} no Mapa & Bot
                 </button>
+                {session.lastRolledDie === 'MENTAT' && (
+                  <button
+                    type="button"
+                    onClick={onRunAutomatedMentat}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/80 bg-purple-950/70 px-3 py-1.5 text-xs font-bold text-purple-100 hover:bg-purple-900/70"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                    Sortear Cartas Mentat Agora
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -269,6 +300,19 @@ export function BotTurnTab({
           </div>
         </div>
       </section>
+
+      {/* Ação MENTAT Automática & Controle Real dos Decks do Bot (PR 3B) */}
+      <BotMentatAutoPanel
+        controller={controller}
+        session={session}
+        onSetDeckMode={onSetBotDeckMode}
+        onAdjustReinforcements={onAdjustReinforcements}
+        onVoluntaryRevealReinforcement={onVoluntaryRevealReinforcement}
+        onRunAutomatedMentat={onRunAutomatedMentat}
+        onResolveMentatCard={onResolveMentatCard}
+        onClearActiveMentat={onClearActiveMentat}
+        onRecordDiscard={onRecordDiscard}
+      />
 
       {/* Resolvedor de Cartas do Bot (36 Planning Cards) */}
       <BotCardsCatalogPanel
