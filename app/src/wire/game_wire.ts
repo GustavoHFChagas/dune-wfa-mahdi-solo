@@ -210,6 +210,39 @@ export const expansionsConfigWireSchema = z.object({
   spacingGuild: z.boolean(),
 });
 
+export const appControlsWireSchema = z.object({
+  botDecks: z.boolean(),
+  expansionMapPieces: z.boolean(),
+  auxiliaryBoards: z.boolean(),
+  expansionBotAutomation: z.boolean(),
+});
+
+export const possibleFuturesConfigWireSchema = z.object({
+  primaryScenario: z.enum([
+    'NONE',
+    'PF1_LONG_LIVE_THE_DUKE',
+    'PF2_MASTER_OF_ASSASSINS',
+    'PF3_JUDGE_OF_THE_CHANGE',
+    'PF4_BARON_IS_DEAD',
+  ]),
+  includeDuncan: z.boolean(),
+  includeYueh: z.boolean(),
+  includeIrulan: z.boolean(),
+  oldManOfTheDesert: z.boolean(),
+});
+
+export const stretchGoalsSessionWireSchema = z.object({
+  oldMan: z.object({
+    activeSector: z
+      .enum(['OUTER_NW', 'OUTER_NE', 'OUTER_SE', 'OUTER_SW'])
+      .nullable(),
+    storedSandworms: z.number().int().min(0),
+  }),
+  iakinNefudInPlay: z.boolean(),
+  ladyFenringInPlay: z.boolean(),
+  drYuehLoyalty: z.enum(['ATREIDES', 'HARKONNEN']),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -222,6 +255,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(9),
     z.literal(10),
     z.literal(11),
+    z.literal(12),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -261,6 +295,7 @@ export const gameSessionWireSchema = z.object({
   feydEnteredEarly: z.boolean().optional(),
   brainPlan: brainPlanWireSchema.nullable().optional(),
   atreides: atreidesStateWireSchema.optional(),
+  stretchGoals: stretchGoalsSessionWireSchema.optional(),
   matchLog: z.array(matchLogEntryWireSchema).optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
@@ -268,7 +303,11 @@ export const gameSessionWireSchema = z.object({
     soundEnabled: z.boolean().optional(),
     botBrain: botBrainWireSchema.optional(),
     botDeckMode: z.enum(['DIGITAL', 'PHYSICAL']).optional(),
+    gameMode: z.enum(['CORE_PURE', 'SOLO_EXPANDED']).optional(),
+    expansionAutomationMode: z.enum(['AUTO', 'ASSISTED']).optional(),
+    appControls: appControlsWireSchema.optional(),
     expansions: expansionsConfigWireSchema.optional(),
+    possibleFutures: possibleFuturesConfigWireSchema.optional(),
   }),
 });
 

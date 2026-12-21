@@ -9,7 +9,18 @@ import {
   Upload,
 } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
-import type { BotBrainId, GameConfig, GameSession } from '../../../models/game';
+import type {
+  AppControlPresetId,
+  AppControlsConfig,
+  BotBrainId,
+  ExpansionAutomationMode,
+  ExpansionKey,
+  GameConfig,
+  GameModeId,
+  GameSession,
+  PossibleFuturesConfig,
+} from '../../../models/game';
+import { GameModeAndControlsSelector } from './GameModeAndControlsSelector';
 import { MatchLogPanel } from './MatchLogPanel';
 import { TableHelperContent } from './TableHelperModal';
 
@@ -19,6 +30,14 @@ interface RulesSettingsTabProps {
   readonly onSetCombatEndRule: (rule: GameConfig['combatEndRule']) => void;
   readonly onSetSoundEnabled: (enabled: boolean) => void;
   readonly onSetBotBrain: (brain: BotBrainId) => void;
+  readonly onSetGameMode: (mode: GameModeId) => void;
+  readonly onSetExpansionAutomationMode: (mode: ExpansionAutomationMode) => void;
+  readonly onApplyAppControlPreset: (
+    preset: Exclude<AppControlPresetId, 'CUSTOM'>,
+  ) => void;
+  readonly onToggleAppControl: (key: keyof AppControlsConfig) => void;
+  readonly onToggleExpansion: (key: ExpansionKey) => void;
+  readonly onSetPossibleFutures: (patch: Partial<PossibleFuturesConfig>) => void;
   readonly onClearMatchLog: () => void;
   readonly onResetSession: () => void;
   readonly onImportSessionJson: (raw: string) => Promise<boolean>;
@@ -32,6 +51,12 @@ export function RulesSettingsTab({
   onSetCombatEndRule,
   onSetSoundEnabled,
   onSetBotBrain,
+  onSetGameMode,
+  onSetExpansionAutomationMode,
+  onApplyAppControlPreset,
+  onToggleAppControl,
+  onToggleExpansion,
+  onSetPossibleFutures,
   onClearMatchLog,
   onResetSession,
   onImportSessionJson,
@@ -167,14 +192,25 @@ export function RulesSettingsTab({
         )}
       </section>
 
-      {/* Configurações & Backup da Partida */}
+      {/* Configurações & Transferência de Partida */}
       <section className="dune-card rounded-2xl p-4 space-y-4">
         <div className="flex items-center gap-2 text-amber-400">
           <Settings className="h-5 w-5" />
           <h2 className="text-sm font-semibold uppercase tracking-wider">
-            Configurações & Transferência de Partida
+            Modo de Jogo, Expansões &amp; Controle no App
           </h2>
         </div>
+
+        <GameModeAndControlsSelector
+          controller={controller}
+          session={session}
+          onSetGameMode={onSetGameMode}
+          onSetExpansionAutomationMode={onSetExpansionAutomationMode}
+          onApplyAppControlPreset={onApplyAppControlPreset}
+          onToggleAppControl={onToggleAppControl}
+          onToggleExpansion={onToggleExpansion}
+          onSetPossibleFutures={onSetPossibleFutures}
+        />
 
         <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 space-y-2">
           <p className="text-xs font-semibold text-amber-100">

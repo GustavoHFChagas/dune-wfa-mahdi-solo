@@ -223,10 +223,24 @@ export function App({ controller, renderVisionModal }: AppProps) {
             <p className="text-[10px] uppercase tracking-[0.22em] text-amber-500">
               Dune: War for Arrakis · Mahdi Solo
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base font-bold text-amber-100">
                 Round {session.round}
               </h1>
+              <button
+                type="button"
+                onClick={() => setSetupOpen(true)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  session.config.gameMode === 'CORE_PURE'
+                    ? 'border-stone-700 bg-stone-900/90 text-stone-300 hover:border-amber-600'
+                    : 'border-emerald-700/70 bg-emerald-950/70 text-emerald-200 hover:border-emerald-400'
+                }`}
+                title="Abrir seletor de Modo de Jogo, Expansões e Controle no App"
+              >
+                {session.config.gameMode === 'CORE_PURE'
+                  ? 'Core Puro'
+                  : `Expandido · ${Object.values(session.config.expansions).filter(Boolean).length} exp.`}
+              </button>
               {session.targetSietchCard && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-red-800/60 bg-red-950/60 px-2 py-0.5 text-[11px] font-semibold text-red-200">
                   <SietchIcon className="h-3.5 w-3.5 text-red-400" />
@@ -606,6 +620,28 @@ export function App({ controller, renderVisionModal }: AppProps) {
               applySessionUpdate(controller.toggleEyesOfIbad(session))
             }
             onOpenGuidedSetup={() => setSetupOpen(true)}
+            onSummonOldMan={(sector) =>
+              applySessionUpdate(controller.summonOldMan(session, sector))
+            }
+            onMoveOldMan={(sector) =>
+              applySessionUpdate(controller.moveOldMan(session, sector))
+            }
+            onExecuteOldManAttack={(kind, targetAreaId) =>
+              applySessionUpdate(
+                controller.executeOldManAttack(session, kind, targetAreaId),
+              )
+            }
+            onDismissOldMan={() =>
+              applySessionUpdate(controller.dismissOldMan(session))
+            }
+            onToggleDrYuehLoyalty={() =>
+              applySessionUpdate(controller.toggleDrYuehLoyalty(session))
+            }
+            onToggleStretchGoalLeader={(leader) =>
+              applySessionUpdate(
+                controller.toggleStretchGoalLeader(session, leader),
+              )
+            }
           />
         )}
 
@@ -817,6 +853,30 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
+            onSetGameMode={(mode) =>
+              applySessionUpdate(controller.setGameMode(session, mode))
+            }
+            onSetExpansionAutomationMode={(mode) =>
+              applySessionUpdate(
+                controller.setExpansionAutomationMode(session, mode),
+              )
+            }
+            onApplyAppControlPreset={(preset) =>
+              applySessionUpdate(
+                controller.applyAppControlPreset(session, preset),
+              )
+            }
+            onToggleAppControl={(key) =>
+              applySessionUpdate(controller.toggleAppControl(session, key))
+            }
+            onToggleExpansion={(key) =>
+              applySessionUpdate(controller.toggleExpansion(session, key))
+            }
+            onSetPossibleFutures={(patch) =>
+              applySessionUpdate(
+                controller.setPossibleFuturesConfig(session, patch),
+              )
+            }
             onClearMatchLog={() =>
               applySessionUpdate(controller.clearMatchLog(session))
             }
@@ -853,11 +913,29 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
-            onSetBotDeckMode={(mode) =>
-              applySessionUpdate(controller.setBotDeckMode(session, mode))
+            onSetGameMode={(mode) =>
+              applySessionUpdate(controller.setGameMode(session, mode))
+            }
+            onSetExpansionAutomationMode={(mode) =>
+              applySessionUpdate(
+                controller.setExpansionAutomationMode(session, mode),
+              )
+            }
+            onApplyAppControlPreset={(preset) =>
+              applySessionUpdate(
+                controller.applyAppControlPreset(session, preset),
+              )
+            }
+            onToggleAppControl={(key) =>
+              applySessionUpdate(controller.toggleAppControl(session, key))
             }
             onToggleExpansion={(key) =>
               applySessionUpdate(controller.toggleExpansion(session, key))
+            }
+            onSetPossibleFutures={(patch) =>
+              applySessionUpdate(
+                controller.setPossibleFuturesConfig(session, patch),
+              )
             }
             onResetBoardToSetup={() =>
               applySessionUpdate(controller.resetBoardToSetup(session))

@@ -6,9 +6,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Eye,
-  Layers,
   MapPin,
-  Package,
   Play,
   RotateCcw,
   Shuffle,
@@ -16,13 +14,18 @@ import {
 } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
 import type {
+  AppControlPresetId,
+  AppControlsConfig,
   BotBrainId,
-  BotDeckMode,
+  ExpansionAutomationMode,
   ExpansionKey,
+  GameModeId,
   GameSession,
+  PossibleFuturesConfig,
   PrescienceId,
   PrescienceTriple,
 } from '../../../models/game';
+import { GameModeAndControlsSelector } from './GameModeAndControlsSelector';
 
 interface GuidedSetupModalProps {
   readonly open: boolean;
@@ -30,8 +33,14 @@ interface GuidedSetupModalProps {
   readonly session: GameSession;
   readonly onClose: () => void;
   readonly onSetBotBrain: (brain: BotBrainId) => void;
-  readonly onSetBotDeckMode: (mode: BotDeckMode) => void;
+  readonly onSetGameMode: (mode: GameModeId) => void;
+  readonly onSetExpansionAutomationMode: (mode: ExpansionAutomationMode) => void;
+  readonly onApplyAppControlPreset: (
+    preset: Exclude<AppControlPresetId, 'CUSTOM'>,
+  ) => void;
+  readonly onToggleAppControl: (key: keyof AppControlsConfig) => void;
   readonly onToggleExpansion: (key: ExpansionKey) => void;
+  readonly onSetPossibleFutures: (patch: Partial<PossibleFuturesConfig>) => void;
   readonly onResetBoardToSetup: () => void;
   readonly onSetSecretGoal: (
     key: keyof PrescienceTriple,
@@ -48,8 +57,12 @@ export function GuidedSetupModal({
   session,
   onClose,
   onSetBotBrain,
-  onSetBotDeckMode,
+  onSetGameMode,
+  onSetExpansionAutomationMode,
+  onApplyAppControlPreset,
+  onToggleAppControl,
   onToggleExpansion,
+  onSetPossibleFutures,
   onResetBoardToSetup,
   onSetSecretGoal,
   onDrawRandomPrescience,
@@ -186,9 +199,20 @@ export function GuidedSetupModal({
             </p>
           </div>
 
-          {/* === PASSO 1: CÉREBRO, DECKS DO BOT & EXPANSÕES === */}
+          {/* === PASSO 1: MODO, CONTROLE NO APP, CÉREBRO & EXPANSÕES === */}
           {activeStep === 1 && (
             <div className="space-y-4">
+              <GameModeAndControlsSelector
+                controller={controller}
+                session={session}
+                onSetGameMode={onSetGameMode}
+                onSetExpansionAutomationMode={onSetExpansionAutomationMode}
+                onApplyAppControlPreset={onApplyAppControlPreset}
+                onToggleAppControl={onToggleAppControl}
+                onToggleExpansion={onToggleExpansion}
+                onSetPossibleFutures={onSetPossibleFutures}
+              />
+
               {/* Cérebro do Bot */}
               <div className="space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
@@ -213,87 +237,6 @@ export function GuidedSetupModal({
                         <div className="text-[11px] text-stone-400 mt-0.5">
                           {profile.taglinePt}
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Modo dos Baralhos do Bot */}
-              <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-amber-100 flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-amber-400" />
-                    Baralhos do Bot (Harkonnen, Corrino &amp; Reinforcements)
-                  </p>
-                  <p className="text-[11px] text-stone-400">
-                    No modo Digital, o app embaralha as 36 cartas e sorteia automaticamente no Mentat.
-                  </p>
-                </div>
-                <div className="inline-flex rounded-lg border border-stone-800 bg-stone-900 p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => onSetBotDeckMode('DIGITAL')}
-                    className={`rounded-md px-2.5 py-1 ${
-                      session.config.botDeckMode === 'DIGITAL'
-                        ? 'bg-amber-600 text-stone-950'
-                        : 'text-stone-400'
-                    }`}
-                  >
-                    Digital no App
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetBotDeckMode('PHYSICAL')}
-                    className={`rounded-md px-2.5 py-1 ${
-                      session.config.botDeckMode === 'PHYSICAL'
-                        ? 'bg-amber-600 text-stone-950'
-                        : 'text-stone-400'
-                    }`}
-                  >
-                    Mesa Física
-                  </button>
-                </div>
-              </div>
-
-              {/* Seletor de Expansões */}
-              <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                  <Package className="h-4 w-4" />
-                  Expansões Ativas nesta Partida ({enabledExpansions.length}/4)
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {expansionsCatalog.map((mod) => {
-                    const active = session.config.expansions[mod.key];
-                    return (
-                      <button
-                        key={mod.key}
-                        type="button"
-                        onClick={() => onToggleExpansion(mod.key)}
-                        className={`rounded-xl border p-2.5 text-left transition space-y-1 ${
-                          active
-                            ? 'border-emerald-500/80 bg-emerald-950/35 text-emerald-100'
-                            : 'border-stone-800 bg-stone-950/70 text-stone-300 hover:border-stone-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold">{mod.namePt}</span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
-                              active
-                                ? 'bg-emerald-600 text-stone-950'
-                                : 'bg-stone-800 text-stone-400'
-                            }`}
-                          >
-                            {active ? 'ATIVA' : 'OFF'}
-                          </span>
-                        </div>
-                        <p className="text-[10px] font-semibold text-amber-300/90">
-                          {mod.officialSoloStatusPt}
-                        </p>
-                        <p className="text-[11px] text-stone-400 leading-snug">
-                          {mod.summaryPt}
-                        </p>
                       </button>
                     );
                   })}

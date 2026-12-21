@@ -1,9 +1,12 @@
 import type { BoardState } from '../models/board';
-import type {
-  AtreidesState,
-  BotPlanningDecksState,
-  ExpansionsConfig,
-  GameSession,
+import {
+  DEFAULT_APP_CONTROLS,
+  DEFAULT_POSSIBLE_FUTURES_CONFIG,
+  DEFAULT_STRETCH_GOALS_STATE,
+  type AtreidesState,
+  type BotPlanningDecksState,
+  type ExpansionsConfig,
+  type GameSession,
 } from '../models/game';
 
 const DEFAULT_EXPANSIONS_CONFIG: ExpansionsConfig = {
@@ -37,7 +40,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 11,
+    schemaVersion: 12,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -107,6 +110,12 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       awardedBgMilestones: [...model.atreides.awardedBgMilestones],
       eyesOfIbadActive: model.atreides.eyesOfIbadActive,
     },
+    stretchGoals: {
+      oldMan: { ...model.stretchGoals.oldMan },
+      iakinNefudInPlay: model.stretchGoals.iakinNefudInPlay,
+      ladyFenringInPlay: model.stretchGoals.ladyFenringInPlay,
+      drYuehLoyalty: model.stretchGoals.drYuehLoyalty,
+    },
     matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
       areas: Object.fromEntries(
@@ -132,7 +141,11 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       soundEnabled: model.config.soundEnabled,
       botBrain: model.config.botBrain,
       botDeckMode: model.config.botDeckMode,
+      gameMode: model.config.gameMode,
+      expansionAutomationMode: model.config.expansionAutomationMode,
+      appControls: { ...model.config.appControls },
       expansions: { ...model.config.expansions },
+      possibleFutures: { ...model.config.possibleFutures },
     },
   };
 }
@@ -216,14 +229,39 @@ export function trySessionWireToModel(
           eyesOfIbadActive: parsed.atreides.eyesOfIbadActive ?? false,
         }
       : DEFAULT_ATREIDES_STATE,
+    stretchGoals: parsed.stretchGoals
+      ? {
+          oldMan: { ...parsed.stretchGoals.oldMan },
+          iakinNefudInPlay: parsed.stretchGoals.iakinNefudInPlay,
+          ladyFenringInPlay: parsed.stretchGoals.ladyFenringInPlay,
+          drYuehLoyalty: parsed.stretchGoals.drYuehLoyalty,
+        }
+      : DEFAULT_STRETCH_GOALS_STATE,
     matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
-    config: {
-      combatEndRule: parsed.config.combatEndRule,
-      soundEnabled: parsed.config.soundEnabled ?? true,
-      botBrain: parsed.config.botBrain ?? 'MAHDI',
-      botDeckMode: parsed.config.botDeckMode ?? 'DIGITAL',
-      expansions: parsed.config.expansions ?? DEFAULT_EXPANSIONS_CONFIG,
-    },
+    config: (() => {
+      const expansions = parsed.config.expansions ?? DEFAULT_EXPANSIONS_CONFIG;
+      const anyExpOn =
+        expansions.stretchGoals ||
+        expansions.smugglers ||
+        expansions.desertWar ||
+        expansions.spacingGuild;
+      const botDeckMode = parsed.config.botDeckMode ?? 'DIGITAL';
+      return {
+        combatEndRule: parsed.config.combatEndRule,
+        soundEnabled: parsed.config.soundEnabled ?? true,
+        botBrain: parsed.config.botBrain ?? 'MAHDI',
+        botDeckMode,
+        gameMode: parsed.config.gameMode ?? (anyExpOn ? 'SOLO_EXPANDED' : 'CORE_PURE'),
+        expansionAutomationMode: parsed.config.expansionAutomationMode ?? 'AUTO',
+        appControls: parsed.config.appControls ?? {
+          ...DEFAULT_APP_CONTROLS,
+          botDecks: botDeckMode === 'DIGITAL',
+        },
+        expansions,
+        possibleFutures:
+          parsed.config.possibleFutures ?? DEFAULT_POSSIBLE_FUTURES_CONFIG,
+      };
+    })(),
   };
 }

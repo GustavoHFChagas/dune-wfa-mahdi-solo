@@ -1,5 +1,8 @@
 import {
   CANONICAL_TACTICAL_DECK,
+  DEFAULT_APP_CONTROLS,
+  DEFAULT_POSSIBLE_FUTURES_CONFIG,
+  DEFAULT_STRETCH_GOALS_STATE,
   ROUND_PHASE_ORDER,
   type ActionDieFace,
   type GameSession,
@@ -20,6 +23,7 @@ import {
   addRoundStartReinforcementsToDecks,
   createInitialBotDecks,
 } from './bot_planning_decks';
+import { dismissOldManForDesertHazards } from './expansions/stretch_goals';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
   drawRoundTacticalCards,
@@ -75,6 +79,7 @@ export function createInitialGameSession(
     feydEnteredEarly: false,
     brainPlan: null,
     atreides: createInitialAtreidesState(),
+    stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
     matchLog: [],
     board: createInitialBoardState(),
     config: {
@@ -82,25 +87,33 @@ export function createInitialGameSession(
       soundEnabled: true,
       botBrain: 'MAHDI',
       botDeckMode: 'DIGITAL',
+      gameMode: 'CORE_PURE',
+      expansionAutomationMode: 'AUTO',
+      appControls: DEFAULT_APP_CONTROLS,
       expansions: {
         stretchGoals: false,
         smugglers: false,
         desertWar: false,
         spacingGuild: false,
       },
+      possibleFutures: DEFAULT_POSSIBLE_FUTURES_CONFIG,
     },
   };
 }
 
 export function setPhase(session: GameSession, phase: RoundPhase): GameSession {
-  return { ...session, phase };
+  const next = { ...session, phase };
+  if (phase === 'DESERT_HAZARDS' && session.phase !== 'DESERT_HAZARDS') {
+    return dismissOldManForDesertHazards(next);
+  }
+  return next;
 }
 
 export function advancePhase(session: GameSession): GameSession {
   const index = ROUND_PHASE_ORDER.indexOf(session.phase);
   const next = ROUND_PHASE_ORDER[index + 1];
   if (!next) return session;
-  return { ...session, phase: next };
+  return setPhase(session, next);
 }
 
 export function drawRoundStartSetup(

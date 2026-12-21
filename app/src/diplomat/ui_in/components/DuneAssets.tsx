@@ -55,6 +55,22 @@ export const VEHICLE_MINI_ASSETS = {
   carryall: assetUrl('minis/carryall.webp'),
   sandworm: assetUrl('minis/sandworm.webp'),
   wildMaker: assetUrl('minis/wild-maker.webp'),
+  oldManOfTheDesert: assetUrl('minis/old-man-of-the-desert.webp'),
+} as const;
+
+export const STRETCH_GOALS_MINI_ASSETS = {
+  oldManOfTheDesert: assetUrl('minis/old-man-of-the-desert.webp'),
+  piterDeVries: assetUrl('minis/piter-de-vries.webp'),
+  countFenring: assetUrl('minis/count-fenring.webp'),
+  iakinNefud: assetUrl('minis/iakin-nefud.webp'),
+  ladyFenring: assetUrl('minis/lady-fenring.webp'),
+  princessIrulan: assetUrl('minis/princess-irulan.webp'),
+  drYueh: assetUrl('minis/dr-yueh.webp'),
+  duncanIdaho: assetUrl('minis/duncan-idaho.webp'),
+  lietKynes: assetUrl('minis/liet-kynes.webp'),
+  dukeLeto: assetUrl('minis/duke-leto.webp'),
+  thufirHawatAtreides: assetUrl('minis/thufir-hawat-atreides.webp'),
+  jamis: assetUrl('minis/jamis.webp'),
 } as const;
 
 interface MiniThumbProps {
