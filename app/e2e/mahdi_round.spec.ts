@@ -702,4 +702,80 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V3 PR 3C: percorre Setup Zero-Manual em 6 passos, ativa expansão, sorteia 2 Prescience e inicia Round 1', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByText('Dune: War for Arrakis')).toBeVisible();
+
+    await page.getByRole('button', { name: /Setup Guiado/i }).click();
+    await expect(
+      page.getByText(/Setup Zero-Manual · Mahdi Solo \(Passo 1\/6\)/i),
+    ).toBeVisible();
+
+    // Passo 1: Ativa expansão The Smugglers e confirma passo de preparação dinâmico
+    await page.getByRole('button', { name: /The Smugglers/i }).click();
+    await expect(
+      page.getByText(/Expansões Ativas nesta Partida \(1\/4\)/i),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/The Smugglers · Preparação 1/i),
+    ).toBeVisible();
+
+    // Passo 2: Tabuleiro Harkonnen (6 Settlements)
+    await page.getByRole('button', { name: /Próximo Passo/i }).click();
+    await expect(
+      page.getByText(/Os 6 Settlements Harkonnen no Mapa/i),
+    ).toBeVisible();
+
+    // Passo 3: Tabuleiro Atreides (8 Sietches + 6 Testing Stations)
+    await page.getByRole('button', { name: /Próximo Passo/i }).click();
+    await expect(
+      page.getByText(/6 Ecological Testing Stations \(viradas para baixo\)/i),
+    ).toBeVisible();
+    await expect(page.getByText('False Wall East')).toBeVisible();
+
+    // Passo 4: Trilhas & Líderes
+    await page.getByRole('button', { name: /Próximo Passo/i }).click();
+    await expect(
+      page.getByText(/Named Leaders Iniciais do Bot Harkonnen/i),
+    ).toBeVisible();
+
+    // Passo 5: Secret Objective + Sortear 2 Prescience Iniciais (Solo)
+    await page.getByRole('button', { name: /Próximo Passo/i }).click();
+    await page.getByLabel('Setup Meta Kwisatz Haderach').fill('6');
+    await page
+      .getByRole('button', { name: /Sortear 2 Prescience/i })
+      .click();
+    await expect(
+      page.getByText(/Cartas de Prescience Iniciais \(2\/2 no Solo\)/i),
+    ).toBeVisible();
+
+    // Passo 6: Conferência Final & Iniciar Round 1
+    await page.getByRole('button', { name: /Próximo Passo/i }).click();
+    await expect(page.getByText(/KH 6 · SD 0 · JH 0/i)).toBeVisible();
+    await page
+      .getByRole('button', { name: /Iniciar Round 1 \(Sortear \[HS\]\/\[TS\]\)/i })
+      .click();
+
+    await expect(
+      page.getByRole('dialog', { name: /Setup Guiado/i }),
+    ).toBeHidden();
+    await expect(page.getByText(/\[TS\]/i).first()).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

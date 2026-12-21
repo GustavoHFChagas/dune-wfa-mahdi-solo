@@ -485,11 +485,33 @@ export interface MentatResolutionState {
   readonly queue: readonly MentatDrawnCardItem[];
 }
 
+export type ExpansionKey =
+  | 'stretchGoals'
+  | 'smugglers'
+  | 'desertWar'
+  | 'spacingGuild';
+
+export interface ExpansionsConfig {
+  readonly stretchGoals: boolean;
+  readonly smugglers: boolean;
+  readonly desertWar: boolean;
+  readonly spacingGuild: boolean;
+}
+
+export interface ExpansionModuleSpec {
+  readonly key: ExpansionKey;
+  readonly namePt: string;
+  readonly officialSoloStatusPt: string;
+  readonly summaryPt: string;
+  readonly setupStepsPt: readonly string[];
+}
+
 export interface GameConfig {
   readonly combatEndRule: 'OFFICIAL_HALF' | 'FLOWCHART_STRICT';
   readonly soundEnabled: boolean;
   readonly botBrain: BotBrainId;
   readonly botDeckMode: BotDeckMode;
+  readonly expansions: ExpansionsConfig;
 }
 
 export interface GameSession {
