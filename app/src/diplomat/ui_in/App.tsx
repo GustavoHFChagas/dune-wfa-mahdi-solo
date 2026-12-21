@@ -692,6 +692,33 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onAdjustReinforcements={(delta) =>
               applySessionUpdate(controller.adjustReinforcementsDeck(session, delta))
             }
+            onVoluntaryRevealReinforcement={async () => {
+              const previous = session;
+              const res = await controller.addVoluntaryRevealReinforcement(session);
+              if (res.accepted) {
+                setUndoStack((prev) => [
+                  ...prev.slice(-(MAX_UNDO_HISTORY - 1)),
+                  previous,
+                ]);
+                pushUnlockAlerts(previous, res.session);
+                setSession(res.session);
+              }
+              return { accepted: res.accepted, reasonPt: res.reasonPt };
+            }}
+            onSetBotDeckMode={(mode) =>
+              applySessionUpdate(controller.setBotDeckMode(session, mode))
+            }
+            onRunAutomatedMentat={() =>
+              applySessionUpdate(controller.runAutomatedMentat(session))
+            }
+            onResolveMentatCard={(instanceId, action) =>
+              applySessionUpdate(
+                controller.resolveMentatCard(session, instanceId, action),
+              )
+            }
+            onClearActiveMentat={() =>
+              applySessionUpdate(controller.clearActiveMentat(session))
+            }
             onRecordDiscard={(side) =>
               applySessionUpdate(controller.recordPlanningDiscard(session, side))
             }

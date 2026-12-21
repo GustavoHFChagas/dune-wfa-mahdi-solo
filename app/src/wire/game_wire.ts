@@ -176,6 +176,33 @@ export const boardStateWireSchema = z.object({
   }),
 });
 
+export const botPlanningDecksWireSchema = z.object({
+  harkonnenDeck: z.array(z.string()),
+  corrinoDeck: z.array(z.string()),
+  reinforcementsDeck: z.array(z.string()),
+  harkonnenDiscard: z.array(z.string()),
+  corrinoDiscard: z.array(z.string()),
+});
+
+export const mentatDrawnCardWireSchema = z.object({
+  instanceId: z.string().min(1),
+  cardId: z.string().min(1),
+  deck: planningDeckSideWireSchema,
+  status: z.enum([
+    'PENDING',
+    'APPLIED',
+    'SENT_TO_REINFORCEMENTS',
+    'SET_ASIDE_HAWAT',
+  ]),
+  chainedFrom: z.string().optional(),
+});
+
+export const mentatResolutionWireSchema = z.object({
+  mode: z.enum(['REGULAR', 'THUFIR_HAWAT', 'GAIUS_HELEN_MOHIAM']),
+  modeLabelPt: z.string(),
+  queue: z.array(mentatDrawnCardWireSchema),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -186,6 +213,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(7),
     z.literal(8),
     z.literal(9),
+    z.literal(10),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -211,6 +239,8 @@ export const gameSessionWireSchema = z.object({
   recentlyExitedLeaders: z.array(namedLeaderWireSchema),
   reinforcementsDeckCount: z.number().int().min(0),
   lastDiscardDeck: planningDeckSideWireSchema.nullable(),
+  botDecks: botPlanningDecksWireSchema.optional(),
+  activeMentat: mentatResolutionWireSchema.nullable().optional(),
   tacticalDeck: z.array(tacticalCardWireSchema),
   tacticalDiscard: z.array(tacticalCardWireSchema),
   harvestingSectorCard: tacticalCardWireSchema.nullable(),
@@ -229,6 +259,7 @@ export const gameSessionWireSchema = z.object({
     combatEndRule: z.enum(['OFFICIAL_HALF', 'FLOWCHART_STRICT']),
     soundEnabled: z.boolean().optional(),
     botBrain: botBrainWireSchema.optional(),
+    botDeckMode: z.enum(['DIGITAL', 'PHYSICAL']).optional(),
   }),
 });
 

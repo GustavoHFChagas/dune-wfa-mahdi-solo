@@ -42,6 +42,15 @@ import {
   slotAtreidesBgToken,
   toggleEyesOfIbad,
 } from '../logic/atreides_prescience';
+import {
+  addVoluntaryRevealReinforcement,
+  adjustReinforcementsDeckSession,
+  createInitialBotDecks,
+  previewNextMentatMode,
+  resolveMentatQueueCard,
+  startAutomatedMentat,
+  type MentatCardResolutionAction,
+} from '../logic/bot_planning_decks';
 import { previewBotCardExecution } from '../logic/bot_card_executor';
 import {
   getBotCardById,
@@ -152,6 +161,7 @@ import type {
   AtreidesLeaderSpec,
   BotBrainId,
   BotBrainProfile,
+  BotDeckMode,
   BotLeaderAvailability,
   BotLeaderSpec,
   BotPlanningCardSpec,
@@ -166,6 +176,7 @@ import type {
   ImperiumFaction,
   ImperiumStep,
   LegionComposition,
+  MentatResolutionMode,
   PlanningDeckSide,
   PrescienceCardSpec,
   PrescienceEvaluation,
@@ -241,6 +252,26 @@ export interface GameController {
     session: GameSession,
     delta: number,
   ): Promise<GameSession>;
+  addVoluntaryRevealReinforcement(
+    session: GameSession,
+  ): Promise<{
+    readonly accepted: boolean;
+    readonly reasonPt: string;
+    readonly session: GameSession;
+  }>;
+  setBotDeckMode(session: GameSession, mode: BotDeckMode): Promise<GameSession>;
+  previewNextMentat(session: GameSession): {
+    readonly mode: MentatResolutionMode;
+    readonly labelPt: string;
+    readonly drawPlan: readonly PlanningDeckSide[];
+  };
+  runAutomatedMentat(session: GameSession): Promise<GameSession>;
+  resolveMentatCard(
+    session: GameSession,
+    instanceId: string,
+    action: MentatCardResolutionAction,
+  ): Promise<GameSession>;
+  clearActiveMentat(session: GameSession): Promise<GameSession>;
   recordPlanningDiscard(
     session: GameSession,
     side: PlanningDeckSide,
@@ -503,7 +534,11 @@ export function createGameController(
     async loadOrCreateSession(): Promise<GameSession> {
       const raw = await storage.loadSession(DEFAULT_SESSION_ID);
       const parsed = raw
-        ? trySessionWireToModel(raw, createInitialBoardState())
+        ? trySessionWireToModel(
+            raw,
+            createInitialBoardState(),
+            createInitialBotDecks(nextInt),
+          )
         : null;
       if (parsed) {
         return parsed;
@@ -530,13 +565,13 @@ export function createGameController(
     },
 
     drawRoundStart(session) {
-      const drawn = drawRoundStartSetup(session);
+      const drawn = drawRoundStartSetup(session, nextInt);
       const hs = drawn.harvestingSectorCard?.harvestingSector ?? '-';
       const ts = drawn.targetSietchCard?.targetSietch.replace(/_/g, ' ') ?? '-';
       const logged = appendMatchLog(
         drawn,
         'ROUND',
-        `Fase 0: [HS] ${hs} · [TS] ${ts} · +2 cartas ao Reinforcements Deck.`,
+        `Fase 0: [HS] ${hs} · [TS] ${ts} · +2 cartas ao Reinforcements Deck (${drawn.reinforcementsDeckCount} no deck).`,
       );
       return persist(logged);
     },
@@ -637,8 +672,46 @@ export function createGameController(
     },
 
     adjustReinforcementsDeck(session, delta) {
-      const nextCount = Math.max(0, session.reinforcementsDeckCount + delta);
-      return persist({ ...session, reinforcementsDeckCount: nextCount });
+      const { session: updated } = adjustReinforcementsDeckSession(
+        session,
+        delta,
+        nextInt,
+      );
+      return persist(updated);
+    },
+
+    async addVoluntaryRevealReinforcement(session) {
+      const res = addVoluntaryRevealReinforcement(session, nextInt);
+      if (!res.accepted) return res;
+      playCue(res.session, 'apply');
+      const saved = await persist(res.session);
+      return { accepted: true, reasonPt: res.reasonPt, session: saved };
+    },
+
+    setBotDeckMode(session, mode) {
+      const next: GameSession = {
+        ...session,
+        config: { ...session.config, botDeckMode: mode },
+      };
+      return persist(next);
+    },
+
+    previewNextMentat: previewNextMentatMode,
+
+    runAutomatedMentat(session) {
+      const updated = startAutomatedMentat(session, nextInt);
+      playCue(updated, 'dice');
+      return persistTransition(session, updated);
+    },
+
+    resolveMentatCard(session, instanceId, action) {
+      const updated = resolveMentatQueueCard(session, instanceId, action, nextInt);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+
+    clearActiveMentat(session) {
+      return persist({ ...session, activeMentat: null });
     },
 
     recordPlanningDiscard(session, side) {
@@ -1082,7 +1155,11 @@ export function createGameController(
     async importSessionJson(rawJson) {
       try {
         const parsed = JSON.parse(rawJson) as unknown;
-        const model = trySessionWireToModel(parsed, createInitialBoardState());
+        const model = trySessionWireToModel(
+          parsed,
+          createInitialBoardState(),
+          createInitialBotDecks(nextInt),
+        );
         if (!model) return null;
         return persist(model);
       } catch {
