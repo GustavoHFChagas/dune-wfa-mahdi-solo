@@ -27,6 +27,9 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom'],
           'icons-vendor': ['lucide-react'],
           'storage-zod': ['zod', 'idb'],
+          'arrakis-map-data': [
+            path.resolve(__dirname, 'src/logic/arrakis_map_data.ts'),
+          ],
         },
       },
     },

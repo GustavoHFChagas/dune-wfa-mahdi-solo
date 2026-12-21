@@ -778,4 +778,65 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Fase 3 (Desert Hazards): seleciona área no mapa em modo Tempestade de Coriolis, rola dados, aplica baixas automáticas (Critério E) e registra no Histórico', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // Ir para Fase 3 (Perigos do Deserto) e abrir o Mapa direto no modo Coriolis
+    await page.getByRole('button', { name: /3\. Deserto/i }).click();
+    await page
+      .getByRole('button', { name: /Resolver Tempestade de Coriolis no Mapa/i })
+      .click();
+
+    const coriolisPanel = page.getByTestId('coriolis-storm-panel');
+    await expect(coriolisPanel).toBeVisible();
+
+    // Selecionar Carthag (que inicia com legião Harkonnen no setup)
+    await coriolisPanel.getByRole('button', { name: /^Carthag$/ }).click();
+    await expect(coriolisPanel.getByText(/Alvo no Mapa: Carthag/i)).toBeVisible();
+
+    // Testar rolagem digital dos 2 dados de Coriolis
+    await coriolisPanel
+      .getByRole('button', { name: /Rolar 2 Dado\(s\) de Coriolis/i })
+      .click();
+    await expect(coriolisPanel.getByText(/2 dado\(s\) \[/i)).toBeVisible();
+
+    // Selecionar 2 hits manualmente para validar prévia determinística do Critério E
+    await coriolisPanel.getByRole('button', { name: '2', exact: true }).click();
+    await expect(page.getByTestId('coriolis-hits-value')).toHaveText('2');
+    await expect(
+      coriolisPanel.getByText(/Substituir 1 Elite Unit por 1 Regular Unit/i),
+    ).toBeVisible();
+
+    // Aplicar dano automático no mapa
+    await coriolisPanel
+      .getByRole('button', { name: /Aplicar Dano de Coriolis no Mapa/i })
+      .click();
+    await expect(
+      coriolisPanel.getByText(/Coriolis Storm aplicado em Carthag: 2 hit\(s\)/i),
+    ).toBeVisible();
+
+    // Confirmar registro automático no Histórico da Partida
+    await switchTab(page, /Regras/i, /Regras/i);
+    await page.getByRole('button', { name: /Histórico \(/i }).click();
+    await expect(page.getByText(/Coriolis Storm em Carthag/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

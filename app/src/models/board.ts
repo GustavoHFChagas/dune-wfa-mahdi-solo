@@ -1,4 +1,9 @@
-import type { LegionComposition, SectorId, SietchId } from './game';
+import type {
+  CasualtyAllocationResult,
+  LegionComposition,
+  SectorId,
+  SietchId,
+} from './game';
 
 export type MapSectorId =
   | 'OUTER_NW'
@@ -138,3 +143,52 @@ export const EMPTY_LEGION_COMPOSITION: LegionComposition = {
   namedLeaders: 0,
   deploymentTokens: 0,
 };
+
+export type CombatDieFace = 'HIT' | 'SHIELD' | 'SPECIAL';
+
+export type CoriolisVulnerabilityKind =
+  | 'VULNERABLE'
+  | 'PROTECTED_CENTRAL_PLATEAU'
+  | 'PROTECTED_MOUNTAIN'
+  | 'NO_HARKONNEN';
+
+export interface CoriolisAreaAssessment {
+  readonly areaId: string;
+  readonly areaName: string;
+  readonly terrain: TerrainType;
+  readonly vulnerability: CoriolisVulnerabilityKind;
+  readonly defaultDiceCount: number;
+  readonly specialHitsEach: 0 | 1 | 2;
+  readonly hasHarkonnenLegion: boolean;
+  readonly currentLegion: LegionComposition | null;
+  readonly hasSettlement: boolean;
+  readonly hasHarvester: boolean;
+  readonly reasonPt: string;
+}
+
+export interface CoriolisRollResult {
+  readonly terrain: TerrainType;
+  readonly faces: readonly CombatDieFace[];
+  readonly hitFaces: number;
+  readonly shieldFaces: number;
+  readonly specialFaces: number;
+  readonly specialHitsEach: 0 | 1 | 2;
+  readonly totalHits: number;
+  readonly breakdownPt: string;
+}
+
+export interface CoriolisImpactPreview {
+  readonly areaId: string;
+  readonly areaName: string;
+  readonly terrain: TerrainType;
+  readonly vulnerability: CoriolisVulnerabilityKind;
+  readonly incomingHits: number;
+  readonly previousLegion: LegionComposition;
+  readonly casualtyResult: CasualtyAllocationResult;
+  readonly nextLegion: LegionComposition | null;
+  readonly namedLeadersLost: number;
+  readonly basharLeadersLost: number;
+  readonly eliminated: boolean;
+  readonly settlementPreserved: boolean;
+  readonly harvesterPreserved: boolean;
+}
