@@ -33,12 +33,13 @@ export const SPECIAL_RULES_CATALOG: readonly SpecialRuleCard[] = [
   },
   {
     id: 'ornithopters-solo',
-    title: 'Ornithopters no Solo',
+    title: 'Ornithopters no Solo (FAQ 3.1)',
     tag: 'VEÍCULOS',
-    summary: 'Não fazem Scouting; bloqueiam revelação voluntária de Sietches/tokens.',
+    summary: 'Não fazem Scouting; bloqueiam Guerrilla Training voluntário, mas NÃO bloqueiam ataques.',
     details: [
-      'Ornithopters NÃO podem ser usados para Scouting no modo solo.',
-      'Atreides NÃO pode revelar voluntariamente (Guerrilla Training) Sietches ou Deployment Tokens em setores conectados a uma Air Zone com Ornithopter (apenas quando atacados).',
+      'Ornithopters NÃO podem ser usados para Scouting no modo solo e NÃO podem entrar em Air Zone ocupada por Carryall (FAQ 3.1).',
+      'Atreides NÃO pode usar Guerrilla Training (revelação voluntária) em setores conectados a uma Air Zone com Ornithopter.',
+      'FAQ 3.1: Atreides PODE atacar normalmente com uma legião contendo Deployment Token (revelando-o pelo ataque).',
       'Máximo de 1 Ornithopter por turno (nunca usado para atacar Legiões em A2).',
     ],
   },
@@ -71,6 +72,20 @@ export const SPECIAL_RULES_CATALOG: readonly SpecialRuleCard[] = [
       'Thufir Hawat: habilidade muda para "Sacar e jogar imediatamente 3 cartas do deck House Harkonnen".',
       'Gaius Helen Mohiam: habilidade muda para "Sacar e jogar imediatamente 3 cartas do deck Corrino Ally".',
       'Fim do round: nunca substitua Named Leaders Harkonnen no tabuleiro por Bashars.',
+    ],
+  },
+  {
+    id: 'faq-31-core-rulings',
+    title: 'Regras Modificadas & Esclarecimentos (CMON FAQ 3.1)',
+    tag: 'BOT',
+    summary: 'Arrakeen vitória imediata, CHOAM Ban imediato (SL=5), recuo em Sandworm e avanço opcional.',
+    details: [
+      'Arrakeen destruído: avance os 3 marcadores de Prescience (+3) e cheque o Secret Objective IMEDIATAMENTE (vitória instantânea se atingir a meta).',
+      'Recuo Harkonnen: o Bot nunca recua EM BATALHA, mas PODE e DEVE recuar quando um Sandworm surge de um Wormsign!',
+      'CHOAM Ban: ao ativar (SL=5), qualquer legião Harkonnen já com 6 Units deve remover a 6ª unidade imediatamente.',
+      'Vitória em batalha: a legião atacante vitoriosa NÃO é obrigada a avançar para a área atacada.',
+      'Fim da Fase de Ação: quando Harkonnen gasta o último Action Die, a fase termina e dados Atreides restantes são perdidos.',
+      'Escudos: resultado Shield NÃO pode cancelar o 1 Hit obrigatório para continuar ataque contra Settlement.',
     ],
   },
   {

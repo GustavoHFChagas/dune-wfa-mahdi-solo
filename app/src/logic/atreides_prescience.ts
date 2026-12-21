@@ -190,6 +190,33 @@ export function createInitialAtreidesState(): AtreidesState {
     bgTokenSlotted: false,
     atreidesDiceUsed: 0,
     awardedBgMilestones: [],
+    eyesOfIbadActive: false,
+  };
+}
+
+export function getMaxPrescienceRow(atreides: AtreidesState): number {
+  return atreides.eyesOfIbadActive ? MAX_PRESCIENCE_ROW + 1 : MAX_PRESCIENCE_ROW;
+}
+
+export function toggleEyesOfIbad(atreides: AtreidesState): AtreidesState {
+  return {
+    ...atreides,
+    eyesOfIbadActive: !atreides.eyesOfIbadActive,
+  };
+}
+
+export function advanceAllPrescienceMarkers(
+  atreides: AtreidesState,
+  delta: number,
+): AtreidesState {
+  if (delta === 0) return atreides;
+  return {
+    ...atreides,
+    prescience: {
+      kwisatzHaderach: clampPrescienceStep(atreides.prescience.kwisatzHaderach + delta),
+      sandDwellers: clampPrescienceStep(atreides.prescience.sandDwellers + delta),
+      jihad: clampPrescienceStep(atreides.prescience.jihad + delta),
+    },
   };
 }
 
@@ -315,9 +342,10 @@ export function addRevealedPrescienceCard(
   atreides: AtreidesState,
   cardId: PrescienceId,
 ): AtreidesState {
+  const maxRow = getMaxPrescienceRow(atreides);
   if (
     atreides.revealedPrescience.includes(cardId) ||
-    atreides.revealedPrescience.length >= MAX_PRESCIENCE_ROW
+    atreides.revealedPrescience.length >= maxRow
   ) {
     return atreides;
   }

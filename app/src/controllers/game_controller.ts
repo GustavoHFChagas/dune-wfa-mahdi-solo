@@ -35,10 +35,12 @@ import {
   evaluatePrescienceRequirement,
   getAtreidesDicePool,
   getAtreidesRemainingDice,
+  getMaxPrescienceRow,
   hasAtreidesSecretObjectiveVictory,
   removeRevealedPrescienceCard,
   setSecretObjectiveGoal,
   slotAtreidesBgToken,
+  toggleEyesOfIbad,
 } from '../logic/atreides_prescience';
 import { previewBotCardExecution } from '../logic/bot_card_executor';
 import {
@@ -64,9 +66,15 @@ import {
   planHarvestersPlacement,
 } from '../logic/bot_vehicles';
 import {
+  findHarkonnenStackingViolations,
   getHarkonnenStackingLimit,
   getImperiumBanSpec,
+  trimHarkonnenStackingViolations,
 } from '../logic/imperium_bans';
+import {
+  appendUnlockAlertsToMatchLog,
+  detectSessionUnlockTriggers,
+} from '../logic/leader_triggers';
 import { appendMatchLog } from '../logic/match_log';
 import {
   allocateHarkonnenCasualties,
@@ -164,8 +172,10 @@ import type {
   PrescienceId,
   PrescienceTriple,
   RoundPhase,
+  SessionUnlockAlert,
   SietchId,
   SpiceHarvestPlan,
+  StackingViolation,
   TsmfRowSpec,
   WizardFlowId,
   WizardNode,
@@ -280,6 +290,8 @@ export interface GameController {
     session: GameSession,
     delta: number,
   ): Promise<GameSession>;
+  toggleEyesOfIbad(session: GameSession): Promise<GameSession>;
+  getMaxPrescienceRow(session: GameSession): number;
   getPrescienceCatalog(): readonly PrescienceCardSpec[];
   evaluatePrescienceCard(
     cardId: PrescienceId,
@@ -317,6 +329,14 @@ export interface GameController {
   applyBoardState(
     session: GameSession,
     nextBoard: BoardState,
+  ): Promise<GameSession>;
+  applyBotDecision(
+    session: GameSession,
+    decision: BotAutonomousDecision,
+  ): Promise<GameSession>;
+  logBotAttackDecision(
+    session: GameSession,
+    decision: BotAutonomousDecision,
   ): Promise<GameSession>;
   resetBoardToSetup(session: GameSession): Promise<GameSession>;
   planAutonomousHarvesters(session: GameSession): BotAutonomousDecision;
@@ -383,6 +403,12 @@ export interface GameController {
   ): readonly BotLeaderSpec[];
   getImperiumBanSpec(faction: ImperiumFaction): ImperiumBanSpec;
   getHarkonnenStackingLimit(session: GameSession): number;
+  getStackingViolations(session: GameSession): readonly StackingViolation[];
+  trimStackingViolations(session: GameSession): Promise<GameSession>;
+  detectUnlockAlerts(
+    prev: GameSession,
+    next: GameSession,
+  ): readonly SessionUnlockAlert[];
   searchBotCards(
     query: string,
     deckFilter?: 'ALL' | PlanningDeckSide,
@@ -460,6 +486,19 @@ export function createGameController(
     return session;
   }
 
+  async function persistTransition(
+    prev: GameSession,
+    next: GameSession,
+  ): Promise<GameSession> {
+    const alerts = detectSessionUnlockTriggers(prev, next);
+    const enriched =
+      alerts.length > 0 ? appendUnlockAlertsToMatchLog(next, alerts) : next;
+    if (alerts.some((a) => a.severity === 'VICTORY')) {
+      playCue(enriched, 'win');
+    }
+    return persist(enriched);
+  }
+
   return {
     async loadOrCreateSession(): Promise<GameSession> {
       const raw = await storage.loadSession(DEFAULT_SESSION_ID);
@@ -514,14 +553,30 @@ export function createGameController(
         `Round ${session.round} encerrado → Round ${withPlan.round} (Supremacy ${withPlan.supremacy}/10).`,
       );
       playCue(next, next.supremacy >= 10 ? 'win' : 'apply');
-      return persist(next);
+      return persistTransition(session, next);
     },
 
     adjustSupremacy(session, delta) {
       const nextSupremacy = Math.max(0, Math.min(10, session.supremacy + delta));
+      const feydIn = nextSupremacy >= 6 || session.feydEnteredEarly;
+      const nextTank: GameSession['regenerationTank'] = [
+        feydIn && session.regenerationTank[0] === 'BEAST_RABBAN'
+          ? null
+          : session.regenerationTank[0],
+        feydIn && session.regenerationTank[1] === 'BEAST_RABBAN'
+          ? null
+          : session.regenerationTank[1],
+        feydIn && session.regenerationTank[2] === 'BEAST_RABBAN'
+          ? null
+          : session.regenerationTank[2],
+        feydIn && session.regenerationTank[3] === 'BEAST_RABBAN'
+          ? null
+          : session.regenerationTank[3],
+      ];
       const next: GameSession = {
         ...session,
         supremacy: nextSupremacy,
+        regenerationTank: nextTank,
         atreides: applyAtreidesSupremacyMilestones(
           session.atreides,
           nextSupremacy,
@@ -530,7 +585,7 @@ export function createGameController(
       if (nextSupremacy >= 10 && session.supremacy < 10) {
         playCue(next, 'win');
       }
-      return persist(next);
+      return persistTransition(session, next);
     },
 
     toggleSpiceReserve(session) {
@@ -539,11 +594,11 @@ export function createGameController(
     },
 
     setImperiumLevel(session, faction, step) {
-      return persist(setImperiumLevel(session, faction, step));
+      return persistTransition(session, setImperiumLevel(session, faction, step));
     },
 
     toggleImperiumBan(session, faction) {
-      return persist(toggleImperiumBan(session, faction));
+      return persistTransition(session, toggleImperiumBan(session, faction));
     },
 
     toggleDestroyedSietch(session, sietch) {
@@ -592,11 +647,11 @@ export function createGameController(
 
     toggleHawatScheming(session) {
       const nextCount = session.hawatSchemingCount > 0 ? 0 : 1;
-      return persist(setHawatSchemingCount(session, nextCount));
+      return persistTransition(session, setHawatSchemingCount(session, nextCount));
     },
 
     setHawatSchemingCount(session, count) {
-      return persist(setHawatSchemingCount(session, count));
+      return persistTransition(session, setHawatSchemingCount(session, count));
     },
 
     toggleSpentLeader(session, leader) {
@@ -604,11 +659,11 @@ export function createGameController(
     },
 
     toggleEmperorShaddamInPlay(session) {
-      return persist(toggleEmperorShaddamInPlay(session));
+      return persistTransition(session, toggleEmperorShaddamInPlay(session));
     },
 
     toggleFeydEnteredEarly(session) {
-      return persist(toggleFeydEnteredEarly(session));
+      return persistTransition(session, toggleFeydEnteredEarly(session));
     },
 
     setCombatEndRule(session, rule) {
@@ -660,7 +715,7 @@ export function createGameController(
       ) {
         playCue(next, 'win');
       }
-      return persist(next);
+      return persistTransition(session, next);
     },
 
     setSecretObjectiveGoal(session, key, goal) {
@@ -701,7 +756,7 @@ export function createGameController(
         next,
         hasAtreidesSecretObjectiveVictory(nextAtreides) ? 'win' : 'claim',
       );
-      return persist(next);
+      return persistTransition(session, next);
     },
 
     slotAtreidesBg(session) {
@@ -719,6 +774,20 @@ export function createGameController(
         atreides: adjustAtreidesDiceUsed(session.atreides, delta),
       });
     },
+
+    toggleEyesOfIbad(session) {
+      const nextAtreides = toggleEyesOfIbad(session.atreides);
+      const logged = appendMatchLog(
+        { ...session, atreides: nextAtreides },
+        'ATREIDES',
+        nextAtreides.eyesOfIbadActive
+          ? 'FAQ 3.1 · Eyes of Ibad ativado: fila de Prescience ampliada para até 4 cartas simultâneas.'
+          : 'Eyes of Ibad desativado: fila de Prescience voltou para 3 cartas.',
+      );
+      return persist(logged);
+    },
+
+    getMaxPrescienceRow: (session) => getMaxPrescienceRow(session.atreides),
 
     getPrescienceCatalog: () => PRESCIENCE_CARDS,
     evaluatePrescienceCard: evaluatePrescienceRequirement,
@@ -752,7 +821,7 @@ export function createGameController(
         `Fase 4 Spice Harvesting (${collectedSpice} especiaria): CHOAM ${updated.imperiumLevels.CHOAM} · Guild ${updated.imperiumLevels.SPACING_GUILD} · Landsraad ${updated.imperiumLevels.LANDSRAAD} · Reserva ${updated.spiceReserve}.`,
       );
       playCue(logged, 'apply');
-      return persist(logged);
+      return persistTransition(session, logged);
     },
 
     // === FASE 2: MAPA & BOT AUTÔNOMO ===
@@ -790,9 +859,39 @@ export function createGameController(
       const logged = appendMatchLog(
         { ...session, board: nextBoard },
         'MAP',
-        'Jogada do Bot aplicada no Mapa de Arrakis.',
+        'Estado do Mapa de Arrakis atualizado.',
       );
       playCue(logged, 'apply');
+      return persistTransition(session, logged);
+    },
+
+    applyBotDecision(session, decision) {
+      const brainName = getBotBrainProfile(session.config.botBrain).namePt;
+      const topReason = decision.reasons[0] ? ` (${decision.reasons[0]})` : '';
+      const withBoard: GameSession = {
+        ...session,
+        board: decision.proposedBoardState,
+      };
+      const withPlan: GameSession = {
+        ...withBoard,
+        brainPlan: ensureBrainPlan(withBoard),
+      };
+      const logged = appendMatchLog(
+        withPlan,
+        'MAP',
+        `Decisão Bot [${brainName}]: ${decision.title} — ${decision.summary}${topReason}`,
+      );
+      playCue(logged, 'apply');
+      return persistTransition(session, logged);
+    },
+
+    logBotAttackDecision(session, decision) {
+      const brainName = getBotBrainProfile(session.config.botBrain).namePt;
+      const logged = appendMatchLog(
+        session,
+        'COMBAT',
+        `Ataque planejado pelo Bot [${brainName}]: ${decision.title} — ${decision.summary}`,
+      );
       return persist(logged);
     },
 
@@ -854,7 +953,7 @@ export function createGameController(
         `Combate sincronizado: ${outcome.context.attackerAreaName} → ${outcome.context.defenderAreaName}${outcome.advanceWinnerIntoTarget ? ' (vencedor avançou)' : ''}.`,
       );
       playCue(logged, updated.supremacy >= 10 ? 'win' : 'apply');
-      return persist(logged);
+      return persistTransition(session, logged);
     },
 
     getAtreidesReach(session, fromAreaId) {
@@ -903,6 +1002,25 @@ export function createGameController(
     getImperiumBanSpec,
     getHarkonnenStackingLimit: (session) =>
       getHarkonnenStackingLimit(session.activeBans),
+    getStackingViolations: (session) =>
+      findHarkonnenStackingViolations(session.board, session.activeBans),
+    trimStackingViolations(session) {
+      const trimmed = trimHarkonnenStackingViolations(
+        session.board,
+        session.activeBans,
+      );
+      if (trimmed.removedSummaryPt.length === 0) {
+        return Promise.resolve(session);
+      }
+      const logged = appendMatchLog(
+        { ...session, board: trimmed.nextBoard },
+        'MAP',
+        `FAQ 3.1 · CHOAM Ban (SL=5) aplicado: ${trimmed.removedSummaryPt.join(' · ')}.`,
+      );
+      playCue(logged, 'apply');
+      return persist(logged);
+    },
+    detectUnlockAlerts: detectSessionUnlockTriggers,
     searchBotCards,
     getBotPlanningCardById: getBotCardById,
     getBotCardAlerts: getCardDynamicSoloAlerts,
@@ -911,7 +1029,7 @@ export function createGameController(
       const preview = previewBotCardExecution(cardId, session);
       if (!preview) return session;
       playCue(preview.proposedSession, 'apply');
-      return persist(preview.proposedSession);
+      return persistTransition(session, preview.proposedSession);
     },
     clearMatchLog(session) {
       return persist({ ...session, matchLog: [] });

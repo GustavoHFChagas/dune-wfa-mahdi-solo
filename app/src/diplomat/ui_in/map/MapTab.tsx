@@ -18,7 +18,6 @@ import {
   type AirVehicleType,
   type AirZoneId,
   type AreaBoardState,
-  type BoardState,
   type BotAutonomousDecision,
 } from '../../../models/board';
 import type {
@@ -46,7 +45,7 @@ interface MapTabProps {
   readonly onPreviewDecisionChange: (next: BotAutonomousDecision | null) => void;
   readonly onUpdateArea: (areaId: string, nextArea: AreaBoardState) => void;
   readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
-  readonly onApplyBoardState: (nextBoard: BoardState) => void;
+  readonly onApplyBotDecision: (decision: BotAutonomousDecision) => void;
   readonly onResetBoard: () => void;
   readonly onMoveAtreides: (fromAreaId: string, toAreaId: string) => void;
   readonly onStartAtreidesCombat: (fromAreaId: string, targetAreaId: string) => void;
@@ -113,7 +112,7 @@ export function MapTab({
   onPreviewDecisionChange,
   onUpdateArea,
   onSetAirZone,
-  onApplyBoardState,
+  onApplyBotDecision,
   onResetBoard,
   onMoveAtreides,
   onStartAtreidesCombat,
@@ -399,7 +398,7 @@ export function MapTab({
                 <button
                   type="button"
                   onClick={() => {
-                    onApplyBoardState(previewDecision.proposedBoardState);
+                    onApplyBotDecision(previewDecision);
                     onPreviewDecisionChange(null);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"

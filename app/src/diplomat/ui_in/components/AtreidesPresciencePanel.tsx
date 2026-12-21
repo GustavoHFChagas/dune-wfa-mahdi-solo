@@ -32,6 +32,7 @@ interface AtreidesPresciencePanelProps {
   readonly onClaimPrescience: (cardId: PrescienceId) => void;
   readonly onSlotBgToken: () => void;
   readonly onAdjustAtreidesDice: (delta: number) => void;
+  readonly onToggleEyesOfIbad: () => void;
 }
 
 const PRESCIENCE_TRACKS: readonly {
@@ -70,6 +71,7 @@ export function AtreidesPresciencePanel({
   onClaimPrescience,
   onSlotBgToken,
   onAdjustAtreidesDice,
+  onToggleEyesOfIbad,
 }: AtreidesPresciencePanelProps) {
   const catalog = controller.getPrescienceCatalog();
   const availableToReveal = catalog.filter(
@@ -83,6 +85,9 @@ export function AtreidesPresciencePanel({
   const remaining = controller.getAtreidesRemainingDice(session);
   const desertPowerReady = controller.canAtreidesUseDesertPower(session);
   const victory = controller.hasAtreidesVictory(session);
+  const maxPrescienceRow = controller.getMaxPrescienceRow(session);
+  const p = session.atreides.prescience;
+  const maxP = Math.max(p.kwisatzHaderach, p.sandDwellers, p.jihad);
   const claimsLeft = Math.max(
     0,
     2 - session.atreides.claimedPrescienceThisRound.length,
@@ -268,20 +273,65 @@ export function AtreidesPresciencePanel({
         })}
       </div>
 
+      {/* Status dos Desbloqueios Automáticos de Personagens & Atomics Atreides */}
+      <div className="flex flex-wrap gap-1.5 text-[11px]">
+        {(
+          [
+            {
+              label: "Paul-Muad'Dib (KH 3)",
+              unlocked: p.kwisatzHaderach >= 3,
+            },
+            {
+              label: 'Rev. Mother Jessica (SD 3)',
+              unlocked: p.sandDwellers >= 3,
+            },
+            { label: 'Chani (JH 3)', unlocked: p.jihad >= 3 },
+            { label: 'Alia (Presc. 6)', unlocked: maxP >= 6 },
+            { label: 'Family Atomics (Presc. 8)', unlocked: maxP >= 8 },
+          ] as const
+        ).map((item) => (
+          <span
+            key={item.label}
+            className={`rounded-lg border px-2 py-0.5 font-semibold ${
+              item.unlocked
+                ? 'border-emerald-500/80 bg-emerald-950/70 text-emerald-200'
+                : 'border-stone-800 bg-stone-950/60 text-stone-500'
+            }`}
+          >
+            {item.unlocked ? '✓ ' : ''}
+            {item.label}
+          </span>
+        ))}
+      </div>
+
       {/* Linha de Cartas de Prescience Reveladas (16 Cartas com checagem no mapa) */}
       <div className="rounded-xl border border-emerald-900/60 bg-stone-950/80 p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-bold text-emerald-200">
-              Cartas de Prescience Reveladas ({session.atreides.revealedPrescience.length}/3)
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-bold text-emerald-200">
+                Cartas de Prescience Reveladas ({session.atreides.revealedPrescience.length}/{maxPrescienceRow})
+              </p>
+              <button
+                type="button"
+                onClick={onToggleEyesOfIbad}
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                  session.atreides.eyesOfIbadActive
+                    ? 'border-amber-400 bg-amber-950/70 text-amber-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-400 hover:text-stone-200'
+                }`}
+                title="FAQ 3.1: anexar Eyes of Ibad mantém 1 carta extra de Prescience aberta (até 4 simultâneas)"
+              >
+                Eyes of Ibad {session.atreides.eyesOfIbadActive ? 'ON (4 slots)' : 'OFF'}
+              </button>
+            </div>
             <p className="text-[11px] text-stone-400">
               Solo revela 2 por round · Reivindicações restantes neste round:{' '}
               <strong className="text-amber-300">{claimsLeft}/2</strong>
             </p>
           </div>
 
-          {session.atreides.revealedPrescience.length < 3 && (
+          {session.atreides.revealedPrescience.length < maxPrescienceRow && (
             <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
               <select
                 value={effectiveSelected}

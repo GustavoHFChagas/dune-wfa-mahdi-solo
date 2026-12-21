@@ -73,6 +73,7 @@ interface RoundTabProps {
   readonly onClaimPrescience: (cardId: PrescienceId) => void;
   readonly onSlotAtreidesBg: () => void;
   readonly onAdjustAtreidesDice: (delta: number) => void;
+  readonly onToggleEyesOfIbad: () => void;
   readonly onOpenGuidedSetup: () => void;
 }
 
@@ -110,6 +111,7 @@ export function RoundTab({
   onClaimPrescience,
   onSlotAtreidesBg,
   onAdjustAtreidesDice,
+  onToggleEyesOfIbad,
   onOpenGuidedSetup,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
@@ -552,6 +554,7 @@ export function RoundTab({
         onClaimPrescience={onClaimPrescience}
         onSlotBgToken={onSlotAtreidesBg}
         onAdjustAtreidesDice={onAdjustAtreidesDice}
+        onToggleEyesOfIbad={onToggleEyesOfIbad}
       />
     </div>
   );

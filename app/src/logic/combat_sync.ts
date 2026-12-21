@@ -6,7 +6,10 @@ import {
 } from '../models/board';
 import type { GameSession, LegionComposition } from '../models/game';
 import { ARRAKIS_AREA_BY_ID, countLegionUnits } from './arrakis_map';
-import { applyAtreidesSupremacyMilestones } from './atreides_prescience';
+import {
+  advanceAllPrescienceMarkers,
+  applyAtreidesSupremacyMilestones,
+} from './atreides_prescience';
 import { drawValidTargetSietch } from './tactical_deck';
 
 function normalizeSurvivingLegion(
@@ -141,8 +144,18 @@ export function applyCombatOutcomeToSession(
       defenderSpec.settlement !== undefined &&
       !prevDefenderState.settlementDestroyed;
 
+    // Regra Oficial & FAQ 3.1: destruir Settlement avança os 3 marcadores de Prescience pelo rank do Settlement
+    const nextAtreides =
+      destroyedSettlement && defenderSpec.settlement
+        ? advanceAllPrescienceMarkers(
+            session.atreides,
+            defenderSpec.settlement.rank,
+          )
+        : session.atreides;
+
     return {
       ...session,
+      atreides: nextAtreides,
       board: {
         ...session.board,
         areas: {

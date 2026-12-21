@@ -561,4 +561,65 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('V3 PR 3A: dispara triggers automáticos de líderes, ativa Eyes of Ibad (4 slots) e grava decisão otimizada do Bot no Histórico', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByText('Dune: War for Arrakis')).toBeVisible();
+
+    // 1. Subir Supremacy 0 -> 1 dispara alerta automático de Thufir Hawat
+    await page.getByLabel('Aumentar Supremacy').click();
+    await expect(
+      page.getByText(/Thufir Hawat desbloqueado! \(Supremacy 1\)/i),
+    ).toBeVisible();
+
+    // 2. Subir Kwisatz Haderach 0 -> 3 dispara alerta automático de Paul-Muad'Dib
+    const incKh = page.getByLabel('Aumentar Kwisatz Haderach');
+    await incKh.click();
+    await incKh.click();
+    await incKh.click();
+    await expect(
+      page.getByText(/Paul-Muad'Dib desbloqueado! \(Kwisatz Haderach 3\)/i),
+    ).toBeVisible();
+
+    // 3. FAQ 3.1: Ativar Eyes of Ibad libera 4º slot de Prescience
+    await page.getByRole('button', { name: /Eyes of Ibad OFF/i }).click();
+    await expect(
+      page.getByRole('button', { name: /Eyes of Ibad ON \(4 slots\)/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Cartas de Prescience Reveladas \(0\/4\)/i),
+    ).toBeVisible();
+
+    // 4. Executar decisão otimizada do Bot no Mapa e validar registro detalhado no Histórico
+    await switchTab(page, /Mapa/i, /Mapa/i);
+    await page.getByRole('button', { name: /1a Harvesters/i }).click();
+    await page
+      .getByRole('button', { name: /Aplicar jogada do Bot no Mapa/i })
+      .click();
+
+    await switchTab(page, /Regras/i, /Regras/i);
+    await page.getByRole('button', { name: /Histórico \(/i }).click();
+    await expect(
+      page.getByText(/Decisão Bot \[Mahdi Oficial\]: 1a · Posicionar/i),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/\[Trigger\] Thufir Hawat desbloqueado!/i),
+    ).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

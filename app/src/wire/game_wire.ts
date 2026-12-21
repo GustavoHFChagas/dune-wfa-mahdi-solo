@@ -136,6 +136,7 @@ export const atreidesStateWireSchema = z.object({
   bgTokenSlotted: z.boolean(),
   atreidesDiceUsed: z.number().int().min(0).max(5),
   awardedBgMilestones: z.array(z.union([z.literal(4), z.literal(7)])),
+  eyesOfIbadActive: z.boolean().optional(),
 });
 
 export const legionCompositionWireSchema = z.object({
@@ -184,6 +185,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(6),
     z.literal(7),
     z.literal(8),
+    z.literal(9),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),

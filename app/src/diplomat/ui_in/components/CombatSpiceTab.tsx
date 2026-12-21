@@ -637,6 +637,11 @@ export function CombatSpiceTab({
             Decisão do Bot para o próximo round de combate:
           </p>
           <p>{continueVerdict.reason}</p>
+          {settlementRank > 0 && (
+            <p className="mt-1.5 text-[11px] text-amber-300/90">
+              <strong>FAQ 3.1:</strong> Um resultado <strong>Shield</strong> não gasto NÃO pode cancelar o 1 Hit obrigatório para continuar ataque contra um Settlement.
+            </p>
+          )}
         </div>
 
         {/* Devolver resultado do combate direto para o Mapa */}
@@ -689,11 +694,11 @@ export function CombatSpiceTab({
               {canWinnerAdvance
                 ? isAtreidesAttacking
                   ? activeCombat.defendingHarkonnenSettlementRank > 0
-                    ? `Ao avançar: destrói o Settlement Harkonnen (avance seus marcadores de Prescience +${activeCombat.defendingHarkonnenSettlementRank} na mesa!), remove Harvester se houver e move a legião Atreides.`
-                    : 'Ao avançar: move a legião Atreides para a área alvo e remove qualquer Harvester presente.'
+                    ? `FAQ 3.1 · Avanço opcional. Ao avançar: destrói o Settlement Harkonnen (avança automaticamente suas 3 trilhas de Prescience +${activeCombat.defendingHarkonnenSettlementRank}; se for Arrakeen e atingir o Secret Objective, vitória imediata!), remove Harvester se houver e move a legião Atreides.`
+                    : 'FAQ 3.1 · Avanço opcional. Ao avançar: move a legião Atreides para a área alvo e remove qualquer Harvester presente.'
                   : activeCombat.isSietchAttack
-                    ? `Ao avançar: destrói o Sietch (+${activeCombat.sietchRank} Supremacy, sorteia novo [TS] se necessário), move a legião sobrevivente e coloca 2 Deployment Tokens se saiu de um Settlement.`
-                    : 'Ao avançar: move a legião Harkonnen sobrevivente para a área alvo (e coloca 2 Deployment Tokens se saiu de um Settlement).'
+                    ? `FAQ 3.1 · Avanço opcional. Ao avançar: destrói o Sietch (+${activeCombat.sietchRank} Supremacy, sorteia novo [TS] se necessário), move a legião sobrevivente e coloca 2 Deployment Tokens se saiu de um Settlement.`
+                    : 'FAQ 3.1 · Avanço opcional. Ao avançar: move a legião Harkonnen sobrevivente para a área alvo (e coloca 2 Deployment Tokens se saiu de um Settlement).'
                 : isAtreidesAttacking
                   ? 'Para habilitar "Vitória Atreides: Avançar", zere as unidades Harkonnen e mantenha ao menos 1 unidade Atreides.'
                   : 'Para habilitar "Vitória Harkonnen: Avançar", zere as unidades Atreides (eliminadas ou recuadas) e mantenha ao menos 1 unidade Harkonnen.'}
@@ -713,7 +718,7 @@ export function CombatSpiceTab({
         >
           <SpiceIcon className="h-5 w-5" />
           <h2 className="text-sm font-semibold dune-title text-amber-100">
-            Fase 4 · Otimizador de Spice Harvesting
+            Fase 4 · Otimizador de Spice Harvesting (FAQ 3.1)
           </h2>
         </div>
 
