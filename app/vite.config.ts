@@ -30,6 +30,9 @@ export default defineConfig({
           'arrakis-map-data': [
             path.resolve(__dirname, 'src/logic/arrakis_map_data.ts'),
           ],
+          'bot-catalog-data': [
+            path.resolve(__dirname, 'src/logic/bot_cards_catalog.ts'),
+          ],
         },
       },
     },

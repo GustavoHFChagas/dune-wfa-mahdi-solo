@@ -107,6 +107,22 @@ import {
   rollCoriolisCombatDice,
 } from '../logic/coriolis_storm';
 import {
+  SMUGGLER_DIE_ACTION_SPECS,
+  allySmugglersWithAtreides,
+  augmentAirDecisionWithSmugglers,
+  augmentHarvestersDecisionWithSmugglers,
+  captureSmugglerHarvester,
+  countSmugglerHarvestersOnBoard,
+  defeatSmugglersFaction,
+  deploySmugglersAtBase,
+  isSmugglersAllianceReady,
+  listEligibleSmugglerBaseAreas,
+  playDroneOrnithoptersCard,
+  rollSmugglerActionDie,
+  toggleSmugglerDieUsed,
+  type SmugglerDieActionSpec,
+} from '../logic/expansions/smugglers';
+import {
   POSSIBLE_FUTURES_SCENARIOS,
   applyGameModeToSession,
   buildControlsForPreset,
@@ -351,6 +367,28 @@ export interface GameController {
     session: GameSession,
     leader: 'IAKIN_NEFUD' | 'LADY_FENRING',
   ): Promise<GameSession>;
+  // Expansão The Smugglers
+  isSmugglersAllianceReady(session: GameSession): boolean;
+  listEligibleSmugglerBaseAreas(session: GameSession): readonly {
+    readonly areaId: string;
+    readonly areaName: string;
+    readonly sector: string;
+  }[];
+  countSmugglerHarvesters(session: GameSession): number;
+  getSmugglerDieSpec(face: ActionDieFace): SmugglerDieActionSpec;
+  playDroneOrnithopters(session: GameSession): Promise<GameSession>;
+  captureSmugglerHarvester(
+    session: GameSession,
+    areaId?: string,
+  ): Promise<GameSession>;
+  allySmugglers(
+    session: GameSession,
+    baseAreaId: string,
+  ): Promise<GameSession>;
+  rollSmugglerDie(session: GameSession): Promise<GameSession>;
+  toggleSmugglerDieUsed(session: GameSession): Promise<GameSession>;
+  deploySmugglersAtBase(session: GameSession): Promise<GameSession>;
+  defeatSmugglers(session: GameSession): Promise<GameSession>;
   getExpansionCatalog(): readonly ExpansionModuleSpec[];
   getZeroManualSetupGuide(session: GameSession): ZeroManualSetupGuide;
   drawRandomPrescienceForSetup(
@@ -979,6 +1017,46 @@ export function createGameController(
       return persist(toggleStretchGoalLeaderInPlay(session, leader));
     },
 
+    isSmugglersAllianceReady,
+    listEligibleSmugglerBaseAreas: (session) =>
+      listEligibleSmugglerBaseAreas(session.board),
+    countSmugglerHarvesters: (session) =>
+      countSmugglerHarvestersOnBoard(session.board),
+    getSmugglerDieSpec: (face) => SMUGGLER_DIE_ACTION_SPECS[face],
+    playDroneOrnithopters(session) {
+      const updated = playDroneOrnithoptersCard(session);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+    captureSmugglerHarvester(session, areaId) {
+      const updated = captureSmugglerHarvester(session, areaId);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+    allySmugglers(session, baseAreaId) {
+      const updated = allySmugglersWithAtreides(session, baseAreaId);
+      playCue(updated, 'win');
+      return persistTransition(session, updated);
+    },
+    rollSmugglerDie(session) {
+      const updated = rollSmugglerActionDie(session, () => nextInt(6));
+      playCue(updated, 'dice');
+      return persist(updated);
+    },
+    toggleSmugglerDieUsed(session) {
+      return persist(toggleSmugglerDieUsed(session));
+    },
+    deploySmugglersAtBase(session) {
+      const updated = deploySmugglersAtBase(session);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    defeatSmugglers(session) {
+      const updated = defeatSmugglersFaction(session);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+
     getExpansionCatalog: () => EXPANSION_MODULES_CATALOG,
 
     getZeroManualSetupGuide: (session) =>
@@ -1185,9 +1263,22 @@ export function createGameController(
 
     getPrescienceCatalog: () => PRESCIENCE_CARDS,
     evaluatePrescienceCard: evaluatePrescienceRequirement,
-    getAtreidesDicePool: (session) => getAtreidesDicePool(session.atreides),
-    getAtreidesRemainingDice: (session) =>
-      getAtreidesRemainingDice(session.atreides),
+    getAtreidesDicePool: (session) =>
+      getAtreidesDicePool(session.atreides) +
+      (session.config.expansions.smugglers &&
+      session.smugglers.status === 'ALLIED'
+        ? 1
+        : 0),
+    getAtreidesRemainingDice: (session) => {
+      const baseRem = getAtreidesRemainingDice(session.atreides);
+      const smgRem =
+        session.config.expansions.smugglers &&
+        session.smugglers.status === 'ALLIED' &&
+        !session.smugglers.smugglerDieUsed
+          ? 1
+          : 0;
+      return baseRem + smgRem;
+    },
     canAtreidesUseDesertPower(session) {
       const { availableDice } = getHarkonnenRoundDiceBudget(
         session.imperiumLevels,
@@ -1300,25 +1391,27 @@ export function createGameController(
       const activeRow = getTsmfActiveRow(session.imperiumLevels);
       const hs = session.harvestingSectorCard?.harvestingSector ?? 'OUTER_NE';
       const tsSector = session.targetSietchCard?.targetSietchSector ?? null;
-      return planHarvestersPlacement(
+      const base = planHarvestersPlacement(
         session.board,
         hs,
         tsSector,
         session.destroyedSietches,
         activeRow.harvesters,
       );
+      return augmentHarvestersDecisionWithSmugglers(base, session);
     },
 
     planAutonomousAirVehicles(session) {
       const activeRow = getTsmfActiveRow(session.imperiumLevels);
       const tsId = session.targetSietchCard?.targetSietch ?? null;
-      return planAirVehiclesPlacement(
+      const base = planAirVehiclesPlacement(
         session.board,
         tsId,
         session.destroyedSietches,
         activeRow.carryalls,
         activeRow.ornithopters,
       );
+      return augmentAirDecisionWithSmugglers(base, session);
     },
 
     planAutonomousActionForDie(session, face) {

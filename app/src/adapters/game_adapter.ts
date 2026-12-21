@@ -2,6 +2,7 @@ import type { BoardState } from '../models/board';
 import {
   DEFAULT_APP_CONTROLS,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
+  DEFAULT_SMUGGLERS_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
   type AtreidesState,
   type BotPlanningDecksState,
@@ -40,7 +41,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 12,
+    schemaVersion: 13,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -116,6 +117,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       ladyFenringInPlay: model.stretchGoals.ladyFenringInPlay,
       drYuehLoyalty: model.stretchGoals.drYuehLoyalty,
     },
+    smugglers: { ...model.smugglers },
     matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
       areas: Object.fromEntries(
@@ -127,6 +129,9 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
               : null,
             atreidesLegion: area.atreidesLegion ? { ...area.atreidesLegion } : null,
             hasHarvester: area.hasHarvester,
+            ...(area.hasSmugglerHarvester
+              ? { hasSmugglerHarvester: true }
+              : {}),
             hasWormsign: area.hasWormsign,
             hasSandworm: area.hasSandworm,
             settlementDestroyed: area.settlementDestroyed,
@@ -237,6 +242,9 @@ export function trySessionWireToModel(
           drYuehLoyalty: parsed.stretchGoals.drYuehLoyalty,
         }
       : DEFAULT_STRETCH_GOALS_STATE,
+    smugglers: parsed.smugglers
+      ? { ...parsed.smugglers }
+      : DEFAULT_SMUGGLERS_STATE,
     matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
     config: (() => {

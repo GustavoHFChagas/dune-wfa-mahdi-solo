@@ -913,4 +913,72 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Onda 4B (The Smugglers): ativa expansão, usa Drone Ornithopters/Captura, sela Aliança com Base Rank 3 e rola Smuggler Action Die', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    // No Core Puro, painel Smugglers não existe
+    await expect(page.getByTestId('smugglers-board-panel')).toHaveCount(0);
+
+    // Ativar Solo Expandido + The Smugglers
+    await page.getByRole('button', { name: /Core Puro/i }).click();
+    const selector = page.getByTestId('mode-and-controls-selector');
+    await selector.getByRole('button', { name: /Solo Expandido \(Modular\)/i }).click();
+    await selector.getByRole('button', { name: /The Smugglers/i }).click();
+    await page.getByRole('button', { name: /^Fechar$/ }).click();
+
+    const smgPanel = page.getByTestId('smugglers-board-panel');
+    await expect(smgPanel).toBeVisible();
+    await expect(page.getByTestId('smugglers-status-badge')).toHaveText('NEUTROS');
+
+    // Jogar Drone Ornithopters (-1 Staban Tuek 7 -> 6, +1 Orni) e Capturar Harvester (6 -> 5)
+    await smgPanel
+      .getByRole('button', { name: /Jogar Drone Ornithopters/i })
+      .click();
+    await expect(smgPanel.getByText(/Passo 6\/7/i)).toBeVisible();
+    await smgPanel
+      .getByRole('button', { name: /Capturar Smuggler Harvester/i })
+      .click();
+    await expect(smgPanel.getByText(/Passo 5\/7/i)).toBeVisible();
+
+    // Selar Aliança & Instalar Base (Rank 3)
+    await smgPanel
+      .getByRole('button', { name: /Selar Aliança & Instalar Base/i })
+      .click();
+    await expect(page.getByTestId('smugglers-status-badge')).toHaveText(
+      'ALIADOS ATREIDES',
+    );
+
+    // Rolar Smuggler Action Die e marcar como usado
+    await smgPanel
+      .getByRole('button', { name: /Rolar Dado Smuggler/i })
+      .click();
+    await expect(page.getByTestId('smuggler-die-face')).toBeVisible();
+    await smgPanel.getByRole('button', { name: /Disponível/i }).click();
+    await expect(
+      smgPanel.getByRole('button', { name: /Usado/i }),
+    ).toBeVisible();
+
+    // Bot 1a Harvesters em modo Aliado funciona sem erro e mapa renderiza Base (SB3)
+    await switchTab(page, /Mapa/i, /Mapa/i);
+    await expect(page.getByText('SB3')).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

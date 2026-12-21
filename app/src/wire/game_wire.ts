@@ -152,6 +152,7 @@ export const areaBoardStateWireSchema = z.object({
   harkonnenLegion: legionCompositionWireSchema.nullable(),
   atreidesLegion: legionCompositionWireSchema.nullable(),
   hasHarvester: z.boolean(),
+  hasSmugglerHarvester: z.boolean().optional(),
   hasWormsign: z.boolean(),
   hasSandworm: z.boolean(),
   settlementDestroyed: z.boolean(),
@@ -159,7 +160,12 @@ export const areaBoardStateWireSchema = z.object({
 });
 
 export const airVehicleWireSchema = z
-  .enum(['CARRYALL', 'ORNITHOPTER'])
+  .enum([
+    'CARRYALL',
+    'ORNITHOPTER',
+    'SMUGGLER_CARRYALL',
+    'SMUGGLER_ORNITHOPTER',
+  ])
   .nullable();
 
 export const boardStateWireSchema = z.object({
@@ -243,6 +249,18 @@ export const stretchGoalsSessionWireSchema = z.object({
   drYuehLoyalty: z.enum(['ATREIDES', 'HARKONNEN']),
 });
 
+export const smugglersSessionWireSchema = z.object({
+  status: z.enum(['NEUTRAL', 'ALLIED', 'DEFEATED']),
+  stabanTuekStep: z.number().int().min(1).max(7),
+  smugglerRegularsOnBoard: z.number().int().min(0).max(12),
+  availableSmugglerHarvesters: z.number().int().min(0).max(3),
+  availableSmugglerOrnithopters: z.number().int().min(0).max(3),
+  droneOrnithoptersPlayed: z.number().int().min(0).max(3),
+  smugglerBaseAreaId: z.string().nullable(),
+  smugglerDieFace: actionDieFaceWireSchema.nullable(),
+  smugglerDieUsed: z.boolean(),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -256,6 +274,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(10),
     z.literal(11),
     z.literal(12),
+    z.literal(13),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -296,6 +315,7 @@ export const gameSessionWireSchema = z.object({
   brainPlan: brainPlanWireSchema.nullable().optional(),
   atreides: atreidesStateWireSchema.optional(),
   stretchGoals: stretchGoalsSessionWireSchema.optional(),
+  smugglers: smugglersSessionWireSchema.optional(),
   matchLog: z.array(matchLogEntryWireSchema).optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({

@@ -2,6 +2,7 @@ import {
   CANONICAL_TACTICAL_DECK,
   DEFAULT_APP_CONTROLS,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
+  DEFAULT_SMUGGLERS_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
   ROUND_PHASE_ORDER,
   type ActionDieFace,
@@ -23,6 +24,10 @@ import {
   addRoundStartReinforcementsToDecks,
   createInitialBotDecks,
 } from './bot_planning_decks';
+import {
+  applyRoundStartSmugglers,
+  cleanupRoundEndSmugglers,
+} from './expansions/smugglers';
 import { dismissOldManForDesertHazards } from './expansions/stretch_goals';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
@@ -80,6 +85,7 @@ export function createInitialGameSession(
     brainPlan: null,
     atreides: createInitialAtreidesState(),
     stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
+    smugglers: DEFAULT_SMUGGLERS_STATE,
     matchLog: [],
     board: createInitialBoardState(),
     config: {
@@ -123,7 +129,7 @@ export function drawRoundStartSetup(
   const draw = drawRoundTacticalCards(session.tacticalDeck, session.destroyedSietches);
   if (session.config.botDeckMode === 'DIGITAL') {
     const reinf = addRoundStartReinforcementsToDecks(session.botDecks, nextInt);
-    return {
+    return applyRoundStartSmugglers({
       ...session,
       harvestingSectorCard: draw.harvestingSectorCard,
       targetSietchCard: draw.targetSietchCard,
@@ -131,9 +137,9 @@ export function drawRoundStartSetup(
       tacticalDiscard: [...session.tacticalDiscard, ...draw.discardedCards],
       botDecks: reinf.nextDecks,
       reinforcementsDeckCount: reinf.nextDecks.reinforcementsDeck.length,
-    };
+    });
   }
-  return {
+  return applyRoundStartSmugglers({
     ...session,
     harvestingSectorCard: draw.harvestingSectorCard,
     targetSietchCard: draw.targetSietchCard,
@@ -141,7 +147,7 @@ export function drawRoundStartSetup(
     tacticalDiscard: [...session.tacticalDiscard, ...draw.discardedCards],
     // Fase 0 adiciona 1 Corrino + 1 Harkonnen ao Reinforcements Deck
     reinforcementsDeckCount: session.reinforcementsDeckCount + 2,
-  };
+  });
 }
 
 export function toggleDestroyedSietch(
@@ -334,7 +340,7 @@ export function finishRoundAndStartNext(
 ): GameSession {
   const nextSupremacy = Math.min(10, session.supremacy + 1);
   const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
-  return {
+  return cleanupRoundEndSmugglers({
     ...session,
     round: session.round + 1,
     phase: 'ROUND_START',
@@ -372,7 +378,7 @@ export function finishRoundAndStartNext(
         AZ_CENTRAL_W: null,
       },
     },
-  };
+  });
 }
 
 /**
