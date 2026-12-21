@@ -82,6 +82,12 @@ export function createInitialGameSession(
       soundEnabled: true,
       botBrain: 'MAHDI',
       botDeckMode: 'DIGITAL',
+      expansions: {
+        stretchGoals: false,
+        smugglers: false,
+        desertWar: false,
+        spacingGuild: false,
+      },
     },
   };
 }

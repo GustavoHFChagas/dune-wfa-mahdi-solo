@@ -35,9 +35,14 @@ import type {
 } from '../../models/game';
 import { ART_ASSETS } from './components/DuneAssets';
 import { SietchIcon } from './components/DuneIcons';
-import { GuidedSetupModal } from './components/GuidedSetupModal';
 import { RoundTab } from './components/RoundTab';
 import { TableHelperModal } from './components/TableHelperModal';
+
+const GuidedSetupModal = lazy(() =>
+  import('./components/GuidedSetupModal').then((m) => ({
+    default: m.GuidedSetupModal,
+  })),
+);
 
 const BotTurnTab = lazy(() =>
   import('./components/BotTurnTab').then((m) => ({ default: m.BotTurnTab })),
@@ -813,24 +818,47 @@ export function App({ controller, renderVisionModal }: AppProps) {
         onClose={() => setHelperOpen(false)}
       />
 
-      {/* Modal de Setup Guiado da Partida */}
-      <GuidedSetupModal
-        open={setupOpen}
-        controller={controller}
-        session={session}
-        onClose={() => setSetupOpen(false)}
-        onSetBotBrain={(brain) =>
-          applySessionUpdate(controller.setBotBrain(session, brain))
-        }
-        onSetSecretGoal={(key, goal) =>
-          applySessionUpdate(
-            controller.setSecretObjectiveGoal(session, key, goal),
-          )
-        }
-        onStartRoundZero={() =>
-          applySessionUpdate(controller.drawRoundStart(session))
-        }
-      />
+      {/* Modal de Setup Guiado Zero-Manual da Partida (lazy chunk dedicado) */}
+      {setupOpen && (
+        <Suspense fallback={null}>
+          <GuidedSetupModal
+            open={setupOpen}
+            controller={controller}
+            session={session}
+            onClose={() => setSetupOpen(false)}
+            onSetBotBrain={(brain) =>
+              applySessionUpdate(controller.setBotBrain(session, brain))
+            }
+            onSetBotDeckMode={(mode) =>
+              applySessionUpdate(controller.setBotDeckMode(session, mode))
+            }
+            onToggleExpansion={(key) =>
+              applySessionUpdate(controller.toggleExpansion(session, key))
+            }
+            onResetBoardToSetup={() =>
+              applySessionUpdate(controller.resetBoardToSetup(session))
+            }
+            onSetSecretGoal={(key, goal) =>
+              applySessionUpdate(
+                controller.setSecretObjectiveGoal(session, key, goal),
+              )
+            }
+            onDrawRandomPrescience={() =>
+              applySessionUpdate(
+                controller.drawRandomPrescienceForSetup(session, 2),
+              )
+            }
+            onAddRevealedPrescience={(cardId) =>
+              applySessionUpdate(
+                controller.addRevealedPrescience(session, cardId),
+              )
+            }
+            onStartRoundZero={() =>
+              applySessionUpdate(controller.drawRoundStart(session))
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Modal V2 de Visão Computacional (injetado via main.tsx para preservar isolamento de fronteira) */}
       {renderVisionModal?.({

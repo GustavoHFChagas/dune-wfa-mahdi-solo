@@ -124,6 +124,11 @@ import {
   toggleImperiumBan,
   toggleSpentLeaderCard,
 } from '../logic/round_engine';
+import {
+  EXPANSION_MODULES_CATALOG,
+  buildZeroManualSetupGuide,
+  type ZeroManualSetupGuide,
+} from '../logic/setup_guide';
 import { calculateSpiceHarvestPlan } from '../logic/spice_harvest';
 import {
   countSpentByFace,
@@ -169,6 +174,8 @@ import type {
   CasualtyAllocationResult,
   CombatPowerResult,
   CombatStrip,
+  ExpansionKey,
+  ExpansionModuleSpec,
   GameConfig,
   GameSession,
   HarkonnenNamedLeader,
@@ -260,6 +267,16 @@ export interface GameController {
     readonly session: GameSession;
   }>;
   setBotDeckMode(session: GameSession, mode: BotDeckMode): Promise<GameSession>;
+  toggleExpansion(
+    session: GameSession,
+    key: ExpansionKey,
+  ): Promise<GameSession>;
+  getExpansionCatalog(): readonly ExpansionModuleSpec[];
+  getZeroManualSetupGuide(session: GameSession): ZeroManualSetupGuide;
+  drawRandomPrescienceForSetup(
+    session: GameSession,
+    count?: number,
+  ): Promise<GameSession>;
   previewNextMentat(session: GameSession): {
     readonly mode: MentatResolutionMode;
     readonly labelPt: string;
@@ -694,6 +711,62 @@ export function createGameController(
         config: { ...session.config, botDeckMode: mode },
       };
       return persist(next);
+    },
+
+    toggleExpansion(session, key) {
+      const enabled = !session.config.expansions[key];
+      const spec = EXPANSION_MODULES_CATALOG.find((m) => m.key === key);
+      const updated: GameSession = {
+        ...session,
+        config: {
+          ...session.config,
+          expansions: {
+            ...session.config.expansions,
+            [key]: enabled,
+          },
+        },
+      };
+      const logged = appendMatchLog(
+        updated,
+        'ROUND',
+        `Expansão ${spec?.namePt ?? key}: ${enabled ? 'ATIVADA' : 'desativada'} no setup.`,
+      );
+      return persist(logged);
+    },
+
+    getExpansionCatalog: () => EXPANSION_MODULES_CATALOG,
+
+    getZeroManualSetupGuide: (session) =>
+      buildZeroManualSetupGuide(session.config.expansions),
+
+    drawRandomPrescienceForSetup(session, count = 2) {
+      let nextAtreides = session.atreides;
+      const pool = PRESCIENCE_CARDS.map((c) => c.id).filter(
+        (id) => !nextAtreides.revealedPrescience.includes(id),
+      );
+      const mutable = [...pool];
+      const drawnTitles: string[] = [];
+
+      for (let i = 0; i < count && mutable.length > 0; i += 1) {
+        const idx = nextInt(mutable.length);
+        const [picked] = mutable.splice(idx, 1);
+        if (!picked) break;
+        const after = addRevealedPrescienceCard(nextAtreides, picked);
+        if (after !== nextAtreides) {
+          nextAtreides = after;
+          const spec = PRESCIENCE_CARDS.find((c) => c.id === picked);
+          drawnTitles.push(spec?.titleEn ?? picked);
+        }
+      }
+
+      if (drawnTitles.length === 0) return Promise.resolve(session);
+      const logged = appendMatchLog(
+        { ...session, atreides: nextAtreides },
+        'ATREIDES',
+        `Setup Fase 0: reveladas ${drawnTitles.length} cartas de Prescience (${drawnTitles.join(' · ')}).`,
+      );
+      playCue(logged, 'dice');
+      return persist(logged);
     },
 
     previewNextMentat: previewNextMentatMode,

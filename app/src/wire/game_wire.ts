@@ -203,6 +203,13 @@ export const mentatResolutionWireSchema = z.object({
   queue: z.array(mentatDrawnCardWireSchema),
 });
 
+export const expansionsConfigWireSchema = z.object({
+  stretchGoals: z.boolean(),
+  smugglers: z.boolean(),
+  desertWar: z.boolean(),
+  spacingGuild: z.boolean(),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -214,6 +221,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(8),
     z.literal(9),
     z.literal(10),
+    z.literal(11),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -260,6 +268,7 @@ export const gameSessionWireSchema = z.object({
     soundEnabled: z.boolean().optional(),
     botBrain: botBrainWireSchema.optional(),
     botDeckMode: z.enum(['DIGITAL', 'PHYSICAL']).optional(),
+    expansions: expansionsConfigWireSchema.optional(),
   }),
 });
 

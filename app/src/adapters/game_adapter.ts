@@ -2,8 +2,16 @@ import type { BoardState } from '../models/board';
 import type {
   AtreidesState,
   BotPlanningDecksState,
+  ExpansionsConfig,
   GameSession,
 } from '../models/game';
+
+const DEFAULT_EXPANSIONS_CONFIG: ExpansionsConfig = {
+  stretchGoals: false,
+  smugglers: false,
+  desertWar: false,
+  spacingGuild: false,
+};
 import { gameSessionWireSchema, type GameSessionWire } from '../wire/game_wire';
 
 const EMPTY_BOT_DECKS: BotPlanningDecksState = {
@@ -29,7 +37,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -124,6 +132,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       soundEnabled: model.config.soundEnabled,
       botBrain: model.config.botBrain,
       botDeckMode: model.config.botDeckMode,
+      expansions: { ...model.config.expansions },
     },
   };
 }
@@ -214,6 +223,7 @@ export function trySessionWireToModel(
       soundEnabled: parsed.config.soundEnabled ?? true,
       botBrain: parsed.config.botBrain ?? 'MAHDI',
       botDeckMode: parsed.config.botDeckMode ?? 'DIGITAL',
+      expansions: parsed.config.expansions ?? DEFAULT_EXPANSIONS_CONFIG,
     },
   };
 }
