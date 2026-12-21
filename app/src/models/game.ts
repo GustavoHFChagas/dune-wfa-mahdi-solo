@@ -367,6 +367,8 @@ export interface AtreidesState {
   readonly bgTokenSlotted: boolean;
   readonly atreidesDiceUsed: number;
   readonly awardedBgMilestones: readonly (4 | 7)[];
+  /** FAQ 3.1: Carta de Prescience com Eyes of Ibad anexado libera 4ª vaga simultânea */
+  readonly eyesOfIbadActive: boolean;
 }
 
 export type PlanningDeckSide = 'HARKONNEN' | 'CORRINO';
@@ -418,6 +420,29 @@ export interface CardExecutionPreview {
   readonly appliedStepsPt: readonly string[];
   readonly manualFollowUpPt: readonly string[];
   readonly proposedSession: GameSession;
+}
+
+export type SessionUnlockSeverity =
+  | 'HARKONNEN'
+  | 'ATREIDES'
+  | 'WARNING'
+  | 'VICTORY';
+
+export interface SessionUnlockAlert {
+  readonly id: string;
+  readonly severity: SessionUnlockSeverity;
+  readonly titlePt: string;
+  readonly detailPt: string;
+  readonly faq31?: boolean;
+  readonly actionKind?: 'TRIM_CHOAM_STACKING';
+}
+
+export interface StackingViolation {
+  readonly areaId: string;
+  readonly areaName: string;
+  readonly currentUnits: number;
+  readonly limit: number;
+  readonly excessUnits: number;
 }
 
 export interface GameConfig {

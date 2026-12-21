@@ -229,6 +229,19 @@ export function toggleImperiumBan(
   };
 }
 
+function purgeRemovedLeadersFromTank(
+  tank: GameSession['regenerationTank'],
+  feydInPlay: boolean,
+  thufirRemoved: boolean,
+): GameSession['regenerationTank'] {
+  const clear = (slot: HarkonnenNamedLeader | null): HarkonnenNamedLeader | null => {
+    if (slot === 'BEAST_RABBAN' && feydInPlay) return null;
+    if (slot === 'THUFIR_HAWAT' && thufirRemoved) return null;
+    return slot;
+  };
+  return [clear(tank[0]), clear(tank[1]), clear(tank[2]), clear(tank[3])];
+}
+
 export function applySpiceHarvestToSession(
   session: GameSession,
   collectedSpice: number,
@@ -246,12 +259,18 @@ export function applySpiceHarvestToSession(
     ]),
   );
   const nextSupremacy = Math.min(10, session.supremacy + plan.supremacyGained);
+  const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
   return {
     ...session,
     imperiumLevels: plan.newLevels,
     activeBans: plan.activeBans,
     spiceReserve: plan.newSpiceReserve,
     supremacy: nextSupremacy,
+    regenerationTank: purgeRemovedLeadersFromTank(
+      session.regenerationTank,
+      feydInPlay,
+      session.hawatSchemingCount >= 2,
+    ),
     atreides: applyAtreidesSupremacyMilestones(session.atreides, nextSupremacy),
     board: {
       ...session.board,
@@ -273,11 +292,17 @@ export function finishRoundAndStartNext(
   nextInt: (maxExclusive: number) => number,
 ): GameSession {
   const nextSupremacy = Math.min(10, session.supremacy + 1);
+  const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
   return {
     ...session,
     round: session.round + 1,
     phase: 'ROUND_START',
     supremacy: nextSupremacy,
+    regenerationTank: purgeRemovedLeadersFromTank(
+      session.regenerationTank,
+      feydInPlay,
+      session.hawatSchemingCount >= 2,
+    ),
     atreides: applyAtreidesSupremacyMilestones(
       resolveRoundEndAtreides(session.atreides),
       nextSupremacy,
@@ -340,6 +365,11 @@ export function setHawatSchemingCount(
     ...session,
     hawatSchemingCount: clamped,
     hawatSchemingSetAside: clamped > 0,
+    regenerationTank: purgeRemovedLeadersFromTank(
+      session.regenerationTank,
+      session.supremacy >= 6 || session.feydEnteredEarly,
+      clamped >= 2,
+    ),
   };
 }
 
@@ -351,8 +381,14 @@ export function toggleEmperorShaddamInPlay(session: GameSession): GameSession {
 }
 
 export function toggleFeydEnteredEarly(session: GameSession): GameSession {
+  const nextFeyd = !session.feydEnteredEarly;
   return {
     ...session,
-    feydEnteredEarly: !session.feydEnteredEarly,
+    feydEnteredEarly: nextFeyd,
+    regenerationTank: purgeRemovedLeadersFromTank(
+      session.regenerationTank,
+      session.supremacy >= 6 || nextFeyd,
+      session.hawatSchemingCount >= 2,
+    ),
   };
 }

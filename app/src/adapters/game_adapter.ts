@@ -12,11 +12,12 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
   bgTokenSlotted: false,
   atreidesDiceUsed: 0,
   awardedBgMilestones: [],
+  eyesOfIbadActive: false,
 };
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -64,6 +65,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       bgTokenSlotted: model.atreides.bgTokenSlotted,
       atreidesDiceUsed: model.atreides.atreidesDiceUsed,
       awardedBgMilestones: [...model.atreides.awardedBgMilestones],
+      eyesOfIbadActive: model.atreides.eyesOfIbadActive,
     },
     matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
@@ -151,7 +153,12 @@ export function trySessionWireToModel(
     emperorShaddamInPlay: parsed.emperorShaddamInPlay ?? false,
     feydEnteredEarly: parsed.feydEnteredEarly ?? false,
     brainPlan: parsed.brainPlan ?? null,
-    atreides: parsed.atreides ?? DEFAULT_ATREIDES_STATE,
+    atreides: parsed.atreides
+      ? {
+          ...parsed.atreides,
+          eyesOfIbadActive: parsed.atreides.eyesOfIbadActive ?? false,
+        }
+      : DEFAULT_ATREIDES_STATE,
     matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
     config: {

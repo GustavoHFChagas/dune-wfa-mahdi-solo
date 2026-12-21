@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Camera,
   Compass,
@@ -8,11 +9,13 @@ import {
   HelpCircle,
   Map as MapIcon,
   RotateCcw,
+  Sparkles,
   Sun,
   Swords,
   Undo2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {
   ACTION_DIE_LABELS,
@@ -24,7 +27,12 @@ import type {
   BotAutonomousDecision,
   CombatOutcomeInput,
 } from '../../models/board';
-import type { ActionDieFace, GameSession, WizardFlowId } from '../../models/game';
+import type {
+  ActionDieFace,
+  GameSession,
+  SessionUnlockAlert,
+  WizardFlowId,
+} from '../../models/game';
 import { ART_ASSETS } from './components/DuneAssets';
 import { SietchIcon } from './components/DuneIcons';
 import { GuidedSetupModal } from './components/GuidedSetupModal';
@@ -74,6 +82,9 @@ export function App({ controller, renderVisionModal }: AppProps) {
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
   const [visionOpen, setVisionOpen] = useState<boolean>(false);
   const [visionMode, setVisionMode] = useState<'BOARD' | 'CARD' | 'DIE'>('BOARD');
+  const [unlockAlerts, setUnlockAlerts] = useState<readonly SessionUnlockAlert[]>(
+    [],
+  );
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
@@ -86,11 +97,22 @@ export function App({ controller, renderVisionModal }: AppProps) {
     void controller.loadOrCreateSession().then(setSession);
   }, [controller]);
 
+  function pushUnlockAlerts(previous: GameSession, next: GameSession) {
+    const triggered = controller.detectUnlockAlerts(previous, next);
+    if (triggered.length === 0) return;
+    setUnlockAlerts((curr) => {
+      const existingIds = new Set(curr.map((a) => a.id));
+      const fresh = triggered.filter((a) => !existingIds.has(a.id));
+      return fresh.length > 0 ? [...fresh, ...curr].slice(0, 6) : curr;
+    });
+  }
+
   function applySessionUpdate(promise: Promise<GameSession>) {
     if (!session) return;
     const previous = session;
     void promise.then((next) => {
       setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_HISTORY - 1)), previous]);
+      pushUnlockAlerts(previous, next);
       setSession(next);
     });
   }
@@ -131,6 +153,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
   function handleStartCombatFromDecision(decision: BotAutonomousDecision) {
     if (!session) return;
     const context = controller.buildCombatContext(session, decision);
+    applySessionUpdate(controller.logBotAttackDecision(session, decision));
     setActiveCombat(context);
     setMapPreviewDecision(null);
     setActiveTab('COMBAT');
@@ -170,6 +193,8 @@ export function App({ controller, renderVisionModal }: AppProps) {
   }
 
   const stats = controller.getDerivedStats(session);
+  const atreidesRemainingDice = controller.getAtreidesRemainingDice(session);
+  const stackingViolations = controller.getStackingViolations(session);
 
   return (
     <div className="min-h-dvh text-amber-50 flex flex-col pb-20 sm:pb-6">
@@ -414,6 +439,91 @@ export function App({ controller, renderVisionModal }: AppProps) {
         </div>
       )}
 
+      {/* FAQ 3.1: Fim da Fase de Ação quando Harkonnen gasta o último Action Die */}
+      {session.phase === 'ACTION_RESOLUTION' &&
+        stats.remainingDice === 0 &&
+        atreidesRemainingDice > 0 && (
+          <div className="bg-amber-950/90 border-b border-amber-600/70 px-4 py-2 text-center text-xs font-semibold text-amber-100">
+            FAQ 3.1: Harkonnen gastou o último Action Die — a Fase de Ação terminou (os {atreidesRemainingDice} dado(s) Atreides restantes são perdidos).
+          </div>
+        )}
+
+      {/* FAQ 3.1: CHOAM Ban retroativo (SL = 5) com legiões acima do limite */}
+      {stackingViolations.length > 0 && (
+        <div className="bg-red-950/90 border-b border-red-700/80 px-4 py-2">
+          <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-between gap-2 text-xs text-red-100">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+              FAQ 3.1 · CHOAM Ban (SL=5): remova excesso imediatamente em{' '}
+              {stackingViolations
+                .map((v) => `${v.areaName} (${v.currentUnits}/5)`)
+                .join(', ')}
+              .
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                applySessionUpdate(controller.trimStackingViolations(session))
+              }
+              className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-bold text-stone-950 hover:bg-amber-500 shrink-0"
+            >
+              Aparar Excesso (SL=5)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Banners Automáticos de Desbloqueio de Personagens & Marcos */}
+      {unlockAlerts.length > 0 && (
+        <div className="mx-auto w-full max-w-4xl px-4 pt-3 space-y-2">
+          {unlockAlerts.map((alert) => {
+            const toneClass =
+              alert.severity === 'VICTORY'
+                ? 'border-amber-400 bg-amber-950/90 text-amber-100'
+                : alert.severity === 'HARKONNEN'
+                  ? 'border-red-600/80 bg-red-950/85 text-red-100'
+                  : alert.severity === 'WARNING'
+                    ? 'border-amber-600/80 bg-amber-950/80 text-amber-100'
+                    : 'border-emerald-600/80 bg-emerald-950/85 text-emerald-100';
+
+            return (
+              <div
+                key={alert.id}
+                role="status"
+                className={`rounded-xl border px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs shadow-lg ${toneClass}`}
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-bold">
+                      {alert.titlePt}
+                      {alert.faq31 && (
+                        <span className="ml-1.5 rounded bg-stone-950/70 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                          FAQ 3.1
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] opacity-90">{alert.detailPt}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Dispensar alerta ${alert.titlePt}`}
+                  onClick={() =>
+                    setUnlockAlerts((curr) =>
+                      curr.filter((item) => item.id !== alert.id),
+                    )
+                  }
+                  className="rounded-lg p-1 opacity-75 hover:opacity-100 hover:bg-black/25 shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Conteúdo Principal */}
       <main className="mx-auto w-full max-w-4xl flex-1 p-4">
         {activeTab === 'ROUND' && (
@@ -478,6 +588,9 @@ export function App({ controller, renderVisionModal }: AppProps) {
                 controller.adjustAtreidesDiceUsed(session, delta),
               )
             }
+            onToggleEyesOfIbad={() =>
+              applySessionUpdate(controller.toggleEyesOfIbad(session))
+            }
             onOpenGuidedSetup={() => setSetupOpen(true)}
           />
         )}
@@ -505,8 +618,8 @@ export function App({ controller, renderVisionModal }: AppProps) {
                 controller.setAirZoneVehicle(session, airZoneId, vehicle),
               )
             }
-            onApplyBoardState={(nextBoard) =>
-              applySessionUpdate(controller.applyBoardState(session, nextBoard))
+            onApplyBotDecision={(decision) =>
+              applySessionUpdate(controller.applyBotDecision(session, decision))
             }
             onResetBoard={() =>
               applySessionUpdate(controller.resetBoardToSetup(session))
@@ -703,6 +816,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
             ...prev.slice(-(MAX_UNDO_HISTORY - 1)),
             session,
           ]);
+          pushUnlockAlerts(session, next);
           setSession(next);
         },
       })}
