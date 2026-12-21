@@ -556,6 +556,39 @@ export interface StretchGoalsSessionState {
   readonly drYuehLoyalty: 'ATREIDES' | 'HARKONNEN';
 }
 
+export type SmugglersStatus = 'NEUTRAL' | 'ALLIED' | 'DEFEATED';
+
+export interface SmugglersSessionState {
+  readonly status: SmugglersStatus;
+  /** Passo atual de Staban Tuek na trilha de Prescience (inicia em 7; desce ao capturar Harvester ou jogar Drone Ornithopters) */
+  readonly stabanTuekStep: number;
+  /** Unidades Smuggler acumuladas no Smugglers Board (inicia em 1; +1 na Fase 0 enquanto neutros) */
+  readonly smugglerRegularsOnBoard: number;
+  /** Pool de Smuggler Harvesters ainda disponíveis para Harkonnen (inicia em 3; -1 permanente por captura Atreides) */
+  readonly availableSmugglerHarvesters: number;
+  /** Pool de Smuggler Ornithopters desbloqueados por Drone Ornithopters (0..3) */
+  readonly availableSmugglerOrnithopters: number;
+  /** Quantidade de cartas Drone Ornithopters jogadas (0..3) */
+  readonly droneOrnithoptersPlayed: number;
+  /** ID da área de Deserto nos 4 setores inferiores contendo a Smugglers Base (Rank 3) quando aliados */
+  readonly smugglerBaseAreaId: string | null;
+  /** Resultado rolado no Smuggler Action Die neste round (apenas quando aliados) */
+  readonly smugglerDieFace: ActionDieFace | null;
+  readonly smugglerDieUsed: boolean;
+}
+
+export const DEFAULT_SMUGGLERS_STATE: SmugglersSessionState = {
+  status: 'NEUTRAL',
+  stabanTuekStep: 7,
+  smugglerRegularsOnBoard: 1,
+  availableSmugglerHarvesters: 3,
+  availableSmugglerOrnithopters: 0,
+  droneOrnithoptersPlayed: 0,
+  smugglerBaseAreaId: null,
+  smugglerDieFace: null,
+  smugglerDieUsed: false,
+};
+
 export const DEFAULT_APP_CONTROLS: AppControlsConfig = {
   botDecks: true,
   expansionMapPieces: true,
@@ -624,6 +657,7 @@ export interface GameSession {
   readonly brainPlan: BrainPlan | null;
   readonly atreides: AtreidesState;
   readonly stretchGoals: StretchGoalsSessionState;
+  readonly smugglers: SmugglersSessionState;
   readonly matchLog: readonly MatchLogEntry[];
   readonly board: BoardState;
   readonly config: GameConfig;

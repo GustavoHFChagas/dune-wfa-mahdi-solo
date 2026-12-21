@@ -32,7 +32,12 @@ export type AirZoneId =
   | 'AZ_CENTRAL_S'
   | 'AZ_CENTRAL_W';
 
-export type AirVehicleType = 'CARRYALL' | 'ORNITHOPTER' | null;
+export type AirVehicleType =
+  | 'CARRYALL'
+  | 'ORNITHOPTER'
+  | 'SMUGGLER_CARRYALL'
+  | 'SMUGGLER_ORNITHOPTER'
+  | null;
 
 export interface MapAreaSpec {
   readonly id: string;
@@ -69,6 +74,7 @@ export interface AreaBoardState {
   readonly harkonnenLegion: LegionComposition | null;
   readonly atreidesLegion: LegionComposition | null;
   readonly hasHarvester: boolean;
+  readonly hasSmugglerHarvester?: boolean | undefined;
   readonly hasWormsign: boolean;
   readonly hasSandworm: boolean;
   readonly settlementDestroyed: boolean;

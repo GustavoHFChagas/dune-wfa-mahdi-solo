@@ -31,6 +31,7 @@ import type {
 } from '../../../models/game';
 import {
   MiniThumb,
+  SMUGGLERS_MINI_ASSETS,
   UNIT_MINI_ASSETS,
   VEHICLE_MINI_ASSETS,
 } from '../components/DuneAssets';
@@ -193,12 +194,22 @@ export function MapTab({
 
   function handleCycleAirZone(azId: AirZoneId) {
     const current = session.board.airZones[azId];
-    const next: AirVehicleType =
-      current === null
-        ? 'CARRYALL'
-        : current === 'CARRYALL'
-          ? 'ORNITHOPTER'
+    const smgPiecesOn =
+      session.config.expansions.smugglers &&
+      session.config.appControls.expansionMapPieces;
+    const smgExtra: AirVehicleType =
+      smgPiecesOn && session.smugglers.status === 'NEUTRAL'
+        ? 'SMUGGLER_CARRYALL'
+        : smgPiecesOn && session.smugglers.status === 'ALLIED'
+          ? 'SMUGGLER_ORNITHOPTER'
           : null;
+
+    let next: AirVehicleType;
+    if (current === null) next = 'CARRYALL';
+    else if (current === 'CARRYALL') next = 'ORNITHOPTER';
+    else if (current === 'ORNITHOPTER' && smgExtra) next = smgExtra;
+    else next = null;
+
     onPreviewDecisionChange(null);
     onSetAirZone(azId, next);
   }
@@ -530,6 +541,11 @@ export function MapTab({
         coriolisMode={coriolisMode}
         coriolisVulnerableAreaIds={coriolisVulnerableAreaIds}
         coriolisResolvedAreaIds={coriolisResolvedAreaIds}
+        smugglerBaseAreaId={
+          session.config.expansions.smugglers
+            ? session.smugglers.smugglerBaseAreaId
+            : null
+        }
         zoomPercent={zoomPercent}
         colorMode={colorMode}
         onSelectArea={setSelectedAreaId}
@@ -607,6 +623,32 @@ export function MapTab({
                 <MiniThumb src={VEHICLE_MINI_ASSETS.harvester} alt="Harvester" size="xs" className="h-5 w-5" />
                 Harvester: {selectedState.hasHarvester ? 'Sim' : 'Não'}
               </button>
+              {session.config.expansions.smugglers &&
+                session.config.appControls.expansionMapPieces &&
+                session.smugglers.status === 'NEUTRAL' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateArea(selectedSpec.id, {
+                        ...selectedState,
+                        hasSmugglerHarvester: !selectedState.hasSmugglerHarvester,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                      selectedState.hasSmugglerHarvester
+                        ? 'border-amber-400 bg-amber-900/50 text-amber-100'
+                        : 'border-stone-700 bg-stone-950 text-stone-400'
+                    }`}
+                  >
+                    <MiniThumb
+                      src={SMUGGLERS_MINI_ASSETS.smugglerHarvester}
+                      alt="Smuggler Harvester"
+                      size="xs"
+                      className="h-5 w-5"
+                    />
+                    Smg Harvester: {selectedState.hasSmugglerHarvester ? 'Sim' : 'Não'}
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={() =>

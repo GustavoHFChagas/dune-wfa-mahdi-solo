@@ -73,6 +73,15 @@ export const STRETCH_GOALS_MINI_ASSETS = {
   jamis: assetUrl('minis/jamis.webp'),
 } as const;
 
+export const SMUGGLERS_MINI_ASSETS = {
+  smugglersBase: assetUrl('minis/smugglers-base.webp'),
+  smugglerHarvester: assetUrl('minis/smuggler-harvester.webp'),
+  stabanTuek: assetUrl('minis/staban-tuek.webp'),
+  smugglerUnit: assetUrl('minis/smuggler-unit.webp'),
+  smugglerOrnithopter: assetUrl('minis/smuggler-ornithopter.webp'),
+  smugglerCarryall: assetUrl('minis/smuggler-carryall.webp'),
+} as const;
+
 interface MiniThumbProps {
   readonly src: string;
   readonly alt: string;

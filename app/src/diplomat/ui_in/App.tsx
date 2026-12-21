@@ -642,6 +642,29 @@ export function App({ controller, renderVisionModal }: AppProps) {
                 controller.toggleStretchGoalLeader(session, leader),
               )
             }
+            onPlayDroneOrnithopters={() =>
+              applySessionUpdate(controller.playDroneOrnithopters(session))
+            }
+            onCaptureSmugglerHarvester={(areaId) =>
+              applySessionUpdate(
+                controller.captureSmugglerHarvester(session, areaId),
+              )
+            }
+            onAllySmugglers={(baseAreaId) =>
+              applySessionUpdate(controller.allySmugglers(session, baseAreaId))
+            }
+            onRollSmugglerDie={() =>
+              applySessionUpdate(controller.rollSmugglerDie(session))
+            }
+            onToggleSmugglerDieUsed={() =>
+              applySessionUpdate(controller.toggleSmugglerDieUsed(session))
+            }
+            onDeploySmugglersAtBase={() =>
+              applySessionUpdate(controller.deploySmugglersAtBase(session))
+            }
+            onDefeatSmugglers={() =>
+              applySessionUpdate(controller.defeatSmugglers(session))
+            }
           />
         )}
 

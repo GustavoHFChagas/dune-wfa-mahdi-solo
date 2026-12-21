@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import {
   AlertTriangle,
   ChevronRight,
@@ -11,7 +12,17 @@ import {
   Wind,
 } from 'lucide-react';
 import { AtreidesPresciencePanel } from './AtreidesPresciencePanel';
-import { StretchGoalsActivePanel } from './StretchGoalsActivePanel';
+
+const StretchGoalsActivePanel = lazy(() =>
+  import('./StretchGoalsActivePanel').then((m) => ({
+    default: m.StretchGoalsActivePanel,
+  })),
+);
+const SmugglersBoardPanel = lazy(() =>
+  import('./SmugglersBoardPanel').then((m) => ({
+    default: m.SmugglersBoardPanel,
+  })),
+);
 import {
   ART_ASSETS,
   MiniThumb,
@@ -89,6 +100,13 @@ interface RoundTabProps {
   readonly onToggleStretchGoalLeader: (
     leader: 'IAKIN_NEFUD' | 'LADY_FENRING',
   ) => void;
+  readonly onPlayDroneOrnithopters: () => void;
+  readonly onCaptureSmugglerHarvester: (areaId?: string) => void;
+  readonly onAllySmugglers: (baseAreaId: string) => void;
+  readonly onRollSmugglerDie: () => void;
+  readonly onToggleSmugglerDieUsed: () => void;
+  readonly onDeploySmugglersAtBase: () => void;
+  readonly onDefeatSmugglers: () => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -133,6 +151,13 @@ export function RoundTab({
   onDismissOldMan,
   onToggleDrYuehLoyalty,
   onToggleStretchGoalLeader,
+  onPlayDroneOrnithopters,
+  onCaptureSmugglerHarvester,
+  onAllySmugglers,
+  onRollSmugglerDie,
+  onToggleSmugglerDieUsed,
+  onDeploySmugglersAtBase,
+  onDefeatSmugglers,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -315,17 +340,38 @@ export function RoundTab({
         </div>
       </section>
 
-      {/* Stretch Goals Ativos (Possible Futures & Old Man of the Desert) — oculto no Jogo Base Puro */}
-      <StretchGoalsActivePanel
-        controller={controller}
-        session={session}
-        onSummonOldMan={onSummonOldMan}
-        onMoveOldMan={onMoveOldMan}
-        onExecuteOldManAttack={onExecuteOldManAttack}
-        onDismissOldMan={onDismissOldMan}
-        onToggleDrYuehLoyalty={onToggleDrYuehLoyalty}
-        onToggleStretchGoalLeader={onToggleStretchGoalLeader}
-      />
+      {/* Stretch Goals Ativos (Possible Futures & Old Man of the Desert) — lazy-loaded apenas se ativo */}
+      {session.config.expansions.stretchGoals && (
+        <Suspense fallback={null}>
+          <StretchGoalsActivePanel
+            controller={controller}
+            session={session}
+            onSummonOldMan={onSummonOldMan}
+            onMoveOldMan={onMoveOldMan}
+            onExecuteOldManAttack={onExecuteOldManAttack}
+            onDismissOldMan={onDismissOldMan}
+            onToggleDrYuehLoyalty={onToggleDrYuehLoyalty}
+            onToggleStretchGoalLeader={onToggleStretchGoalLeader}
+          />
+        </Suspense>
+      )}
+
+      {/* The Smugglers · Smuggler Camp Board — lazy-loaded apenas se ativo */}
+      {session.config.expansions.smugglers && (
+        <Suspense fallback={null}>
+          <SmugglersBoardPanel
+            controller={controller}
+            session={session}
+            onPlayDroneOrnithopters={onPlayDroneOrnithopters}
+            onCaptureSmugglerHarvester={onCaptureSmugglerHarvester}
+            onAllySmugglers={onAllySmugglers}
+            onRollSmugglerDie={onRollSmugglerDie}
+            onToggleSmugglerDieUsed={onToggleSmugglerDieUsed}
+            onDeploySmugglersAtBase={onDeploySmugglersAtBase}
+            onDefeatSmugglers={onDefeatSmugglers}
+          />
+        </Suspense>
+      )}
 
       {/* Cartas Táticas: [HS] e [TS] */}
       <section className="dune-card rounded-2xl p-4 space-y-3">

@@ -1,5 +1,6 @@
 import type { GameSession, SessionUnlockAlert } from '../models/game';
 import { hasAtreidesSecretObjectiveVictory } from './atreides_prescience';
+import { isSmugglersAllianceReady } from './expansions/smugglers';
 import {
   isHarkonnenThufirRemovedByPf,
   isMohiamAtSupremacy8,
@@ -185,6 +186,17 @@ export function detectSessionUnlockTriggers(
       titlePt: 'The Family Atomics desbloqueadas! (Prescience 8)',
       detailPt:
         'Você já pode detonar 1 área de Montanha (Splintered Rock, Hole in the Rock ou Rimwall West) como Ação Livre (1× por partida), abrindo acesso de Sandworms e Tempestades!',
+    });
+  }
+
+  // === 3B. EXPANSÃO THE SMUGGLERS — ALIANÇA PRONTA (STABAN TUEK ALCANÇADO) ===
+  if (!isSmugglersAllianceReady(prev) && isSmugglersAllianceReady(next)) {
+    alerts.push({
+      id: 'unlock-smugglers-alliance',
+      severity: 'ATREIDES',
+      titlePt: `Aliança com os Smugglers pronta! (Prescience ≥ Passo ${next.smugglers.stabanTuekStep})`,
+      detailPt:
+        'Um marcador de Prescience alcançou Staban Tuek! Abra o painel Smugglers Board para instalar a Smugglers Base (Rank 3) nos 4 setores inferiores e receber Staban Tuek, Gurney Halleck, Smuggler Units e o Smuggler Action Die!',
     });
   }
 

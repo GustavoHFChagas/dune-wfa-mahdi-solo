@@ -29,6 +29,7 @@ interface ArrakisSvgMapProps {
   readonly coriolisMode?: boolean;
   readonly coriolisVulnerableAreaIds?: readonly string[];
   readonly coriolisResolvedAreaIds?: readonly string[];
+  readonly smugglerBaseAreaId?: string | null;
   readonly zoomPercent: number;
   readonly colorMode: MapColorMode;
   readonly onSelectArea: (areaId: string) => void;
@@ -208,6 +209,7 @@ export function ArrakisSvgMap({
   coriolisMode = false,
   coriolisVulnerableAreaIds,
   coriolisResolvedAreaIds,
+  smugglerBaseAreaId = null,
   zoomPercent,
   colorMode,
   onSelectArea,
@@ -769,6 +771,54 @@ export function ArrakisSvgMap({
                     </g>
                   )}
 
+                  {/* Smuggler Harvester (expansão The Smugglers) */}
+                  {state.hasSmugglerHarvester && (
+                    <g transform={`translate(${area.x - 13}, ${area.y + 11})`}>
+                      <circle
+                        r="6.5"
+                        fill="#b45309"
+                        stroke="#fde68a"
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="2.6"
+                        textAnchor="middle"
+                        fontSize="6.5"
+                        fontWeight="900"
+                        fill="#fef3c7"
+                      >
+                        SH
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Smugglers Base (Rank 3 — expansão The Smugglers quando aliados) */}
+                  {smugglerBaseAreaId === area.id && (
+                    <g transform={`translate(${area.x}, ${area.y - 14})`}>
+                      <rect
+                        x="-11"
+                        y="-7"
+                        width="22"
+                        height="13"
+                        rx="3"
+                        fill="#92400e"
+                        stroke="#fde047"
+                        strokeWidth="1.4"
+                      />
+                      <text
+                        x="0"
+                        y="2.6"
+                        textAnchor="middle"
+                        fontSize="7.5"
+                        fontWeight="900"
+                        fill="#fef9c3"
+                      >
+                        SB3
+                      </text>
+                    </g>
+                  )}
+
                   {/* Wormsign / Sandworm */}
                   {(state.hasWormsign || state.hasSandworm) && (
                     <g transform={`translate(${area.x + 13}, ${area.y - 10})`}>
@@ -815,15 +865,22 @@ export function ArrakisSvgMap({
                         ? '#1e3a8a'
                         : vehicle === 'ORNITHOPTER'
                           ? '#0369a1'
-                          : '#1d4ed8'
+                          : vehicle === 'SMUGGLER_CARRYALL'
+                            ? '#92400e'
+                            : vehicle === 'SMUGGLER_ORNITHOPTER'
+                              ? '#047857'
+                              : '#1d4ed8'
                     }
                     fillOpacity={vehicle ? 0.96 : 0.85}
                     stroke={
                       isHighlighted
                         ? '#fbbf24'
-                        : vehicle
-                          ? '#e0f2fe'
-                          : '#dbeafe'
+                        : vehicle === 'SMUGGLER_CARRYALL' ||
+                            vehicle === 'SMUGGLER_ORNITHOPTER'
+                          ? '#fde047'
+                          : vehicle
+                            ? '#e0f2fe'
+                            : '#dbeafe'
                     }
                     strokeWidth={isHighlighted ? 3 : 2}
                   />
@@ -831,7 +888,14 @@ export function ArrakisSvgMap({
                     x={az.x}
                     y={az.y + 3.5}
                     textAnchor="middle"
-                    fontSize={vehicle ? '11' : '8'}
+                    fontSize={
+                      vehicle === 'SMUGGLER_CARRYALL' ||
+                      vehicle === 'SMUGGLER_ORNITHOPTER'
+                        ? '9'
+                        : vehicle
+                          ? '11'
+                          : '8'
+                    }
                     fontWeight="800"
                     fill="#ffffff"
                   >
@@ -839,7 +903,11 @@ export function ArrakisSvgMap({
                       ? 'C'
                       : vehicle === 'ORNITHOPTER'
                         ? 'O'
-                        : 'AZ'}
+                        : vehicle === 'SMUGGLER_CARRYALL'
+                          ? 'SC'
+                          : vehicle === 'SMUGGLER_ORNITHOPTER'
+                            ? 'SO'
+                            : 'AZ'}
                   </text>
                   <title>
                     {az.name} ({vehicle ?? 'Vazia'}) — clique para alternar Carryall / Ornithopter
