@@ -92,6 +92,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
   );
   const [mapPreviewDecision, setMapPreviewDecision] =
     useState<BotAutonomousDecision | null>(null);
+  const [mapCoriolisMode, setMapCoriolisMode] = useState<boolean>(false);
   const [activeCombat, setActiveCombat] = useState<ActiveCombatContext | null>(
     null,
   );
@@ -137,13 +138,19 @@ export function App({ controller, renderVisionModal }: AppProps) {
     setActiveTab('BOT');
   }
 
-  function openMapWithMode(mode: 'NONE' | 'HARVESTERS' | 'AIR') {
+  function openMapWithMode(mode: 'NONE' | 'HARVESTERS' | 'AIR' | 'CORIOLIS') {
     if (!session) return;
     if (mode === 'HARVESTERS') {
+      setMapCoriolisMode(false);
       setMapPreviewDecision(controller.planAutonomousHarvesters(session));
     } else if (mode === 'AIR') {
+      setMapCoriolisMode(false);
       setMapPreviewDecision(controller.planAutonomousAirVehicles(session));
+    } else if (mode === 'CORIOLIS') {
+      setMapPreviewDecision(null);
+      setMapCoriolisMode(true);
     } else {
+      setMapCoriolisMode(false);
       setMapPreviewDecision(null);
     }
     setActiveTab('MAP');
@@ -151,6 +158,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
 
   function openMapForDie(face: ActionDieFace) {
     if (!session) return;
+    setMapCoriolisMode(false);
     setMapPreviewDecision(controller.planAutonomousActionForDie(session, face));
     setActiveTab('MAP');
   }
@@ -378,6 +386,7 @@ export function App({ controller, renderVisionModal }: AppProps) {
                     setConfirmHeaderReset(false);
                     setUndoStack([]);
                     setMapPreviewDecision(null);
+                    setMapCoriolisMode(false);
                     setActiveCombat(null);
                     setActiveTab('ROUND');
                     void controller.resetSession().then(setSession);
@@ -613,6 +622,21 @@ export function App({ controller, renderVisionModal }: AppProps) {
             session={session}
             previewDecision={mapPreviewDecision}
             onPreviewDecisionChange={setMapPreviewDecision}
+            coriolisMode={mapCoriolisMode}
+            onCoriolisModeChange={setMapCoriolisMode}
+            onApplyCoriolisStorm={(areaId, incomingHits, rollFaces) =>
+              applySessionUpdate(
+                controller.applyCoriolisStorm(
+                  session,
+                  areaId,
+                  incomingHits,
+                  rollFaces,
+                ),
+              )
+            }
+            onInjureNamedLeader={(leader) =>
+              applySessionUpdate(controller.injureLeader(session, leader))
+            }
             onUpdateArea={(areaId, nextArea) =>
               applySessionUpdate(
                 controller.updateAreaState(session, areaId, nextArea),

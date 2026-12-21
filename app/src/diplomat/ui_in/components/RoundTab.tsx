@@ -8,6 +8,7 @@ import {
   MapPin,
   RefreshCw,
   Swords,
+  Wind,
 } from 'lucide-react';
 import { AtreidesPresciencePanel } from './AtreidesPresciencePanel';
 import {
@@ -58,7 +59,7 @@ interface RoundTabProps {
   readonly onToggleDestroyedSietch: (sietch: SietchId) => void;
   readonly onOpenWizard: (flow: WizardFlowId) => void;
   readonly onOpenBotTurn: () => void;
-  readonly onOpenMapAction: (mode: 'NONE' | 'HARVESTERS' | 'AIR') => void;
+  readonly onOpenMapAction: (mode: 'NONE' | 'HARVESTERS' | 'AIR' | 'CORIOLIS') => void;
   readonly onOpenSpiceOptimizer: () => void;
   readonly onAdjustPrescience: (
     key: keyof PrescienceTriple,
@@ -258,11 +259,19 @@ export function RoundTab({
               <>
                 <button
                   type="button"
+                  onClick={() => onOpenMapAction('CORIOLIS')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-orange-400"
+                >
+                  <Wind className="h-4 w-4" />
+                  Resolver Tempestade de Coriolis no Mapa
+                </button>
+                <button
+                  type="button"
                   onClick={() => onOpenMapAction('NONE')}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-amber-500"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-700/60 bg-stone-900 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-stone-800"
                 >
                   <Cpu className="h-4 w-4" />
-                  Atualizar Harvesters / Sandworms no Mapa
+                  Atualizar Harvesters / Sandworms
                 </button>
                 <button
                   type="button"
@@ -270,7 +279,7 @@ export function RoundTab({
                   className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-800"
                 >
                   <Swords className="h-4 w-4" />
-                  Baixas de Coriolis (Combate E)
+                  Calculadora Manual (E)
                 </button>
               </>
             )}

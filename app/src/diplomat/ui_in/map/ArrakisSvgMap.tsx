@@ -26,6 +26,9 @@ interface ArrakisSvgMapProps {
   readonly targetSietchId: SietchId | null;
   readonly selectedAreaId: string | null;
   readonly previewDecision: BotAutonomousDecision | null;
+  readonly coriolisMode?: boolean;
+  readonly coriolisVulnerableAreaIds?: readonly string[];
+  readonly coriolisResolvedAreaIds?: readonly string[];
   readonly zoomPercent: number;
   readonly colorMode: MapColorMode;
   readonly onSelectArea: (areaId: string) => void;
@@ -202,6 +205,9 @@ export function ArrakisSvgMap({
   targetSietchId,
   selectedAreaId,
   previewDecision,
+  coriolisMode = false,
+  coriolisVulnerableAreaIds,
+  coriolisResolvedAreaIds,
   zoomPercent,
   colorMode,
   onSelectArea,
@@ -241,6 +247,12 @@ export function ArrakisSvgMap({
 
   const highlightedAreas = new Set(previewDecision?.highlightedAreaIds ?? []);
   const highlightedZones = new Set(previewDecision?.highlightedAirZoneIds ?? []);
+  const coriolisVulnerableSet = new Set(
+    coriolisMode ? (coriolisVulnerableAreaIds ?? []) : [],
+  );
+  const coriolisResolvedSet = new Set(
+    coriolisMode ? (coriolisResolvedAreaIds ?? []) : [],
+  );
 
   return (
     <div className="w-full overflow-auto rounded-2xl border border-amber-900/60 bg-[#140d07] shadow-inner">
@@ -392,11 +404,35 @@ export function ArrakisSvgMap({
                         pointerEvents="none"
                       />
                     )}
+                    {coriolisVulnerableSet.has(area.id) &&
+                      !coriolisResolvedSet.has(area.id) && (
+                        <path
+                          d={d}
+                          fill="#f97316"
+                          fillOpacity="0.28"
+                          stroke="#fb923c"
+                          strokeWidth="2.4"
+                          strokeDasharray="6 3"
+                          pointerEvents="none"
+                        />
+                      )}
+                    {coriolisResolvedSet.has(area.id) && (
+                      <path
+                        d={d}
+                        fill="#10b981"
+                        fillOpacity="0.18"
+                        stroke="#34d399"
+                        strokeWidth="2"
+                        pointerEvents="none"
+                      />
+                    )}
                     {isSelected && (
                       <path
                         d={d}
-                        fill="#fef08a"
-                        fillOpacity="0.18"
+                        fill={coriolisMode ? '#fb923c' : '#fef08a'}
+                        fillOpacity={coriolisMode ? '0.32' : '0.18'}
+                        stroke={coriolisMode ? '#fff7ed' : undefined}
+                        strokeWidth={coriolisMode ? '2.8' : undefined}
                         pointerEvents="none"
                       />
                     )}
@@ -434,7 +470,9 @@ export function ArrakisSvgMap({
                       fill={fill}
                       stroke={
                         isSelected
-                          ? '#fef08a'
+                          ? coriolisMode
+                            ? '#fb923c'
+                            : '#fef08a'
                           : isHighlighted
                             ? '#fbbf24'
                             : '#1c120a'
@@ -449,11 +487,35 @@ export function ArrakisSvgMap({
                         pointerEvents="none"
                       />
                     )}
+                    {coriolisVulnerableSet.has(area.id) &&
+                      !coriolisResolvedSet.has(area.id) && (
+                        <path
+                          d={d}
+                          fill="#f97316"
+                          fillOpacity="0.28"
+                          stroke="#fb923c"
+                          strokeWidth="2.4"
+                          strokeDasharray="6 3"
+                          pointerEvents="none"
+                        />
+                      )}
+                    {coriolisResolvedSet.has(area.id) && (
+                      <path
+                        d={d}
+                        fill="#10b981"
+                        fillOpacity="0.18"
+                        stroke="#34d399"
+                        strokeWidth="2"
+                        pointerEvents="none"
+                      />
+                    )}
                     {isSelected && (
                       <path
                         d={d}
-                        fill="#fef08a"
-                        fillOpacity="0.2"
+                        fill={coriolisMode ? '#fb923c' : '#fef08a'}
+                        fillOpacity={coriolisMode ? '0.32' : '0.2'}
+                        stroke={coriolisMode ? '#fff7ed' : undefined}
+                        strokeWidth={coriolisMode ? '2.8' : undefined}
                         pointerEvents="none"
                       />
                     )}

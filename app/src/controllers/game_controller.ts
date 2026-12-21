@@ -99,6 +99,14 @@ import {
   buildManualAtreidesCombatContext,
 } from '../logic/combat_sync';
 import {
+  applyCoriolisStormToSession,
+  assessCoriolisArea,
+  listAllHarkonnenCoriolisTargets,
+  listCoriolisVulnerableAreas,
+  previewCoriolisStormImpact,
+  rollCoriolisCombatDice,
+} from '../logic/coriolis_storm';
+import {
   getAtreidesReachOptions,
   moveAtreidesLegion,
   type AtreidesReachOptions,
@@ -158,8 +166,13 @@ import type {
   AreaBoardState,
   BoardState,
   BotAutonomousDecision,
+  CombatDieFace,
   CombatOutcomeInput,
+  CoriolisAreaAssessment,
+  CoriolisImpactPreview,
+  CoriolisRollResult,
   MapAreaSpec,
+  TerrainType,
 } from '../models/board';
 import type {
   ActionDieFace,
@@ -405,6 +418,32 @@ export interface GameController {
   applyCombatOutcome(
     session: GameSession,
     outcome: CombatOutcomeInput,
+  ): Promise<GameSession>;
+  // Fase 3 — Tempestade de Coriolis no Mapa (Critério E automático)
+  assessCoriolisArea(
+    session: GameSession,
+    areaId: string,
+  ): CoriolisAreaAssessment | null;
+  listCoriolisVulnerableAreas(
+    session: GameSession,
+  ): readonly CoriolisAreaAssessment[];
+  listAllHarkonnenCoriolisTargets(
+    session: GameSession,
+  ): readonly CoriolisAreaAssessment[];
+  rollCoriolisDice(
+    terrain: TerrainType,
+    diceCount?: number,
+  ): CoriolisRollResult;
+  previewCoriolisStorm(
+    session: GameSession,
+    areaId: string,
+    incomingHits: number,
+  ): CoriolisImpactPreview | null;
+  applyCoriolisStorm(
+    session: GameSession,
+    areaId: string,
+    incomingHits: number,
+    rollFaces?: readonly CombatDieFace[],
   ): Promise<GameSession>;
   getAtreidesReach(
     session: GameSession,
@@ -1100,6 +1139,40 @@ export function createGameController(
       );
       playCue(logged, updated.supremacy >= 10 ? 'win' : 'apply');
       return persistTransition(session, logged);
+    },
+
+    assessCoriolisArea(session, areaId) {
+      return assessCoriolisArea(session.board, areaId);
+    },
+
+    listCoriolisVulnerableAreas(session) {
+      return listCoriolisVulnerableAreas(session.board);
+    },
+
+    listAllHarkonnenCoriolisTargets(session) {
+      return listAllHarkonnenCoriolisTargets(session.board);
+    },
+
+    rollCoriolisDice(terrain, diceCount) {
+      return rollCoriolisCombatDice(terrain, () => nextInt(6), diceCount);
+    },
+
+    previewCoriolisStorm(session, areaId, incomingHits) {
+      return previewCoriolisStormImpact(session.board, areaId, incomingHits);
+    },
+
+    applyCoriolisStorm(session, areaId, incomingHits, rollFaces) {
+      const { session: updated, impact } = applyCoriolisStormToSession(
+        session,
+        areaId,
+        incomingHits,
+        rollFaces,
+      );
+      if (!impact) {
+        return Promise.resolve(session);
+      }
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
     },
 
     getAtreidesReach(session, fromAreaId) {

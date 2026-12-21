@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Swords,
   Trash2,
+  Wind,
   X,
   ZoomIn,
   ZoomOut,
@@ -19,11 +20,13 @@ import {
   type AirZoneId,
   type AreaBoardState,
   type BotAutonomousDecision,
+  type CombatDieFace,
 } from '../../../models/board';
 import type {
   ActionDieFace,
   BotBrainId,
   GameSession,
+  HarkonnenNamedLeader,
   LegionComposition,
 } from '../../../models/game';
 import {
@@ -37,12 +40,21 @@ import {
   OrnithopterIcon,
 } from '../components/DuneIcons';
 import { ArrakisSvgMap, type MapColorMode } from './ArrakisSvgMap';
+import { CoriolisStormPanel } from './CoriolisStormPanel';
 
 interface MapTabProps {
   readonly controller: GameController;
   readonly session: GameSession;
   readonly previewDecision: BotAutonomousDecision | null;
   readonly onPreviewDecisionChange: (next: BotAutonomousDecision | null) => void;
+  readonly coriolisMode: boolean;
+  readonly onCoriolisModeChange: (active: boolean) => void;
+  readonly onApplyCoriolisStorm: (
+    areaId: string,
+    incomingHits: number,
+    rollFaces?: readonly CombatDieFace[],
+  ) => void;
+  readonly onInjureNamedLeader: (leader: HarkonnenNamedLeader) => void;
   readonly onUpdateArea: (areaId: string, nextArea: AreaBoardState) => void;
   readonly onSetAirZone: (airZoneId: AirZoneId, vehicle: AirVehicleType) => void;
   readonly onApplyBotDecision: (decision: BotAutonomousDecision) => void;
@@ -110,6 +122,10 @@ export function MapTab({
   session,
   previewDecision,
   onPreviewDecisionChange,
+  coriolisMode,
+  onCoriolisModeChange,
+  onApplyCoriolisStorm,
+  onInjureNamedLeader,
   onUpdateArea,
   onSetAirZone,
   onApplyBotDecision,
@@ -120,9 +136,44 @@ export function MapTab({
   onSetBotBrain,
   onOpenVisionScanner,
 }: MapTabProps) {
-  const [selectedAreaId, setSelectedAreaId] = useState<string | null>('arrakeen');
+  const [selectedAreaId, setSelectedAreaId] = useState<string | null>(() => {
+    if (coriolisMode) {
+      const firstExposed = controller.listCoriolisVulnerableAreas(session)[0];
+      if (firstExposed) return firstExposed.areaId;
+    }
+    return 'arrakeen';
+  });
   const [zoomPercent, setZoomPercent] = useState<number>(100);
   const [colorMode, setColorMode] = useState<MapColorMode>('TERRAIN');
+  const [coriolisResolvedAreaIds, setCoriolisResolvedAreaIds] = useState<
+    readonly string[]
+  >([]);
+
+  const coriolisVulnerableAreas = controller.listCoriolisVulnerableAreas(session);
+  const coriolisVulnerableAreaIds = coriolisVulnerableAreas.map((a) => a.areaId);
+
+  function handleToggleCoriolisMode() {
+    const next = !coriolisMode;
+    if (next) {
+      onPreviewDecisionChange(null);
+      const firstVulnerable = coriolisVulnerableAreas[0];
+      if (firstVulnerable) {
+        setSelectedAreaId(firstVulnerable.areaId);
+      }
+    }
+    onCoriolisModeChange(next);
+  }
+
+  function handleApplyCoriolisAndTrack(
+    areaId: string,
+    incomingHits: number,
+    rollFaces?: readonly CombatDieFace[],
+  ) {
+    onApplyCoriolisStorm(areaId, incomingHits, rollFaces);
+    setCoriolisResolvedAreaIds((prev) =>
+      prev.includes(areaId) ? prev : [...prev, areaId],
+    );
+  }
 
   const areas = controller.getMapAreas();
   const airZones = controller.getMapAirZones();
@@ -305,12 +356,13 @@ export function MapTab({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           <button
             type="button"
-            onClick={() =>
-              onPreviewDecisionChange(controller.planAutonomousHarvesters(session))
-            }
+            onClick={() => {
+              onCoriolisModeChange(false);
+              onPreviewDecisionChange(controller.planAutonomousHarvesters(session));
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
             <HarvesterIcon className="h-4 w-4 text-amber-400" />
@@ -319,9 +371,10 @@ export function MapTab({
 
           <button
             type="button"
-            onClick={() =>
-              onPreviewDecisionChange(controller.planAutonomousAirVehicles(session))
-            }
+            onClick={() => {
+              onCoriolisModeChange(false);
+              onPreviewDecisionChange(controller.planAutonomousAirVehicles(session));
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
             <OrnithopterIcon className="h-4 w-4 text-sky-400" />
@@ -330,7 +383,10 @@ export function MapTab({
 
           <button
             type="button"
-            onClick={() => runAutonomousDie('LEADERSHIP')}
+            onClick={() => {
+              onCoriolisModeChange(false);
+              runAutonomousDie('LEADERSHIP');
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-900/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-red-200 hover:border-red-500"
           >
             <ActionDieFaceIcon face="LEADERSHIP" className="h-4 w-4 text-amber-400" />
@@ -339,7 +395,10 @@ export function MapTab({
 
           <button
             type="button"
-            onClick={() => runAutonomousDie('STRATEGY')}
+            onClick={() => {
+              onCoriolisModeChange(false);
+              runAutonomousDie('STRATEGY');
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-900/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-red-200 hover:border-red-500"
           >
             <ActionDieFaceIcon face="STRATEGY" className="h-4 w-4 text-amber-400" />
@@ -348,7 +407,10 @@ export function MapTab({
 
           <button
             type="button"
-            onClick={() => runAutonomousDie('DEPLOYMENT')}
+            onClick={() => {
+              onCoriolisModeChange(false);
+              runAutonomousDie('DEPLOYMENT');
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
             <ActionDieFaceIcon face="DEPLOYMENT" className="h-4 w-4 text-amber-400" />
@@ -357,13 +419,45 @@ export function MapTab({
 
           <button
             type="button"
-            onClick={() => runAutonomousDie('HOUSE')}
+            onClick={() => {
+              onCoriolisModeChange(false);
+              runAutonomousDie('HOUSE');
+            }}
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-800/60 bg-stone-950 px-2.5 py-2 text-xs font-semibold text-amber-200 hover:border-amber-500"
           >
             <ActionDieFaceIcon face="HOUSE" className="h-4 w-4 text-amber-400" />
             House
           </button>
+
+          <button
+            type="button"
+            onClick={handleToggleCoriolisMode}
+            className={`min-h-[44px] col-span-2 sm:col-span-2 lg:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+              coriolisMode
+                ? 'border-orange-400 bg-orange-500 text-stone-950'
+                : 'border-orange-700/70 bg-orange-950/50 text-orange-200 hover:border-orange-400'
+            }`}
+            title="Selecionar áreas no mapa e aplicar dano de Tempestade de Coriolis automaticamente"
+          >
+            <Wind className="h-4 w-4" />
+            Coriolis ({coriolisVulnerableAreas.length})
+          </button>
         </div>
+
+        {/* Painel Interativo da Tempestade de Coriolis */}
+        {coriolisMode && (
+          <CoriolisStormPanel
+            controller={controller}
+            session={session}
+            selectedAreaId={selectedAreaId}
+            resolvedAreaIds={coriolisResolvedAreaIds}
+            onSelectArea={setSelectedAreaId}
+            onApplyCoriolis={handleApplyCoriolisAndTrack}
+            onInjureNamedLeader={onInjureNamedLeader}
+            onResetResolved={() => setCoriolisResolvedAreaIds([])}
+            onClose={() => onCoriolisModeChange(false)}
+          />
+        )}
 
         {/* Cartão de Preview da Decisão Autônoma */}
         {previewDecision && (
@@ -433,6 +527,9 @@ export function MapTab({
         targetSietchId={session.targetSietchCard?.targetSietch ?? null}
         selectedAreaId={selectedAreaId}
         previewDecision={previewDecision}
+        coriolisMode={coriolisMode}
+        coriolisVulnerableAreaIds={coriolisVulnerableAreaIds}
+        coriolisResolvedAreaIds={coriolisResolvedAreaIds}
         zoomPercent={zoomPercent}
         colorMode={colorMode}
         onSelectArea={setSelectedAreaId}
@@ -465,6 +562,12 @@ export function MapTab({
         <span className="text-amber-300 font-semibold">
           H# = CP Harkonnen · A# = CP Atreides · C = Carryall · O = Ornithopter
         </span>
+        {coriolisMode && (
+          <span className="inline-flex items-center gap-1 text-orange-300 font-semibold">
+            <span className="h-3 w-3 rounded-sm border border-dashed border-orange-400 bg-orange-500/40" />{' '}
+            Exposta a Coriolis (clique no mapa para selecionar)
+          </span>
+        )}
       </div>
 
       {/* Inspetor / Editor da Área Selecionada */}
