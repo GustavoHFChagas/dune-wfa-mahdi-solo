@@ -23,6 +23,11 @@ const SmugglersBoardPanel = lazy(() =>
     default: m.SmugglersBoardPanel,
   })),
 );
+const DesertWarPanel = lazy(() =>
+  import('./DesertWarPanel').then((m) => ({
+    default: m.DesertWarPanel,
+  })),
+);
 import {
   ART_ASSETS,
   MiniThumb,
@@ -43,6 +48,11 @@ import type {
   DerivedRoundStats,
   GameController,
 } from '../../../controllers/game_controller';
+import type {
+  AirZoneId,
+  FremenCampSymbol,
+  MapSectorId,
+} from '../../../models/board';
 import {
   IMPERIUM_FACTIONS,
   ROUND_PHASE_ORDER,
@@ -107,6 +117,16 @@ interface RoundTabProps {
   readonly onToggleSmugglerDieUsed: () => void;
   readonly onDeploySmugglersAtBase: () => void;
   readonly onDefeatSmugglers: () => void;
+  readonly onPlaceFremenCamp: (areaId: string, symbol: FremenCampSymbol) => void;
+  readonly onDeployRockets: (areaId: string, count?: number) => void;
+  readonly onApplyRocketAttack: (
+    sector: MapSectorId,
+    destroyedHarvesterAreaIds: readonly string[],
+    destroyedAirZoneIds: readonly AirZoneId[],
+    sacrificeCampAreaId?: string,
+  ) => void;
+  readonly onSpendBotDesertWarToken: (autoApplyDeploy?: boolean) => void;
+  readonly onToggleSandridersCard: () => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -158,6 +178,11 @@ export function RoundTab({
   onToggleSmugglerDieUsed,
   onDeploySmugglersAtBase,
   onDefeatSmugglers,
+  onPlaceFremenCamp,
+  onDeployRockets,
+  onApplyRocketAttack,
+  onSpendBotDesertWarToken,
+  onToggleSandridersCard,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -369,6 +394,21 @@ export function RoundTab({
             onToggleSmugglerDieUsed={onToggleSmugglerDieUsed}
             onDeploySmugglersAtBase={onDeploySmugglersAtBase}
             onDefeatSmugglers={onDefeatSmugglers}
+          />
+        </Suspense>
+      )}
+
+      {/* The Desert War · Guerra no Deserto — lazy-loaded apenas se ativo */}
+      {session.config.expansions.desertWar && (
+        <Suspense fallback={null}>
+          <DesertWarPanel
+            controller={controller}
+            session={session}
+            onPlaceFremenCamp={onPlaceFremenCamp}
+            onDeployRockets={onDeployRockets}
+            onApplyRocketAttack={onApplyRocketAttack}
+            onSpendBotDesertWarToken={onSpendBotDesertWarToken}
+            onToggleSandridersCard={onToggleSandridersCard}
           />
         </Suspense>
       )}

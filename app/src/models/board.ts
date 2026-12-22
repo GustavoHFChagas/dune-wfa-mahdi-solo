@@ -35,6 +35,7 @@ export type AirZoneId =
 export type AirVehicleType =
   | 'CARRYALL'
   | 'ORNITHOPTER'
+  | 'ESCORT_ORNITHOPTER'
   | 'SMUGGLER_CARRYALL'
   | 'SMUGGLER_ORNITHOPTER'
   | null;
@@ -70,6 +71,8 @@ export interface AirZoneSpec {
   readonly isCentralToCentral: boolean;
 }
 
+export type FremenCampSymbol = 'KH' | 'SD' | 'JH';
+
 export interface AreaBoardState {
   readonly harkonnenLegion: LegionComposition | null;
   readonly atreidesLegion: LegionComposition | null;
@@ -77,6 +80,10 @@ export interface AreaBoardState {
   readonly hasSmugglerHarvester?: boolean | undefined;
   readonly hasWormsign: boolean;
   readonly hasSandworm: boolean;
+  readonly fremenCampSymbol?: FremenCampSymbol | null | undefined;
+  readonly suspensorTroopers?: number | undefined;
+  readonly rocketLaunchers?: number | undefined;
+  readonly sandriders?: number | undefined;
   readonly settlementDestroyed: boolean;
   readonly sietchRank: 1 | 2 | 3;
 }

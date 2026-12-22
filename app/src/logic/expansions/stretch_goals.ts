@@ -1,6 +1,7 @@
 import type { BoardState } from '../../models/board';
 import {
   DEFAULT_APP_CONTROLS,
+  DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
@@ -679,6 +680,7 @@ export function applyGameModeToSession(
       ...session,
       stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
       smugglers: DEFAULT_SMUGGLERS_STATE,
+      desertWar: DEFAULT_DESERT_WAR_STATE,
       config: {
         ...session.config,
         gameMode: 'CORE_PURE',

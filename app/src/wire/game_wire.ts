@@ -148,6 +148,8 @@ export const legionCompositionWireSchema = z.object({
   deploymentTokens: z.number().int().min(0),
 });
 
+export const fremenCampSymbolWireSchema = z.enum(['KH', 'SD', 'JH']);
+
 export const areaBoardStateWireSchema = z.object({
   harkonnenLegion: legionCompositionWireSchema.nullable(),
   atreidesLegion: legionCompositionWireSchema.nullable(),
@@ -155,6 +157,10 @@ export const areaBoardStateWireSchema = z.object({
   hasSmugglerHarvester: z.boolean().optional(),
   hasWormsign: z.boolean(),
   hasSandworm: z.boolean(),
+  fremenCampSymbol: fremenCampSymbolWireSchema.nullable().optional(),
+  suspensorTroopers: z.number().int().min(0).max(6).optional(),
+  rocketLaunchers: z.number().int().min(0).max(6).optional(),
+  sandriders: z.number().int().min(0).max(2).optional(),
   settlementDestroyed: z.boolean(),
   sietchRank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 });
@@ -163,6 +169,7 @@ export const airVehicleWireSchema = z
   .enum([
     'CARRYALL',
     'ORNITHOPTER',
+    'ESCORT_ORNITHOPTER',
     'SMUGGLER_CARRYALL',
     'SMUGGLER_ORNITHOPTER',
   ])
@@ -261,6 +268,14 @@ export const smugglersSessionWireSchema = z.object({
   smugglerDieUsed: z.boolean(),
 });
 
+export const desertWarSessionWireSchema = z.object({
+  harkonnenTokensTotal: z.number().int().min(0).max(4),
+  harkonnenTokensSpent: z.number().int().min(0).max(4),
+  removedFremenCamps: z.array(fremenCampSymbolWireSchema),
+  sandridersCardSpent: z.boolean(),
+  escortInLegionAreaId: z.string().nullable(),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -275,6 +290,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(11),
     z.literal(12),
     z.literal(13),
+    z.literal(14),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -316,6 +332,7 @@ export const gameSessionWireSchema = z.object({
   atreides: atreidesStateWireSchema.optional(),
   stretchGoals: stretchGoalsSessionWireSchema.optional(),
   smugglers: smugglersSessionWireSchema.optional(),
+  desertWar: desertWarSessionWireSchema.optional(),
   matchLog: z.array(matchLogEntryWireSchema).optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({

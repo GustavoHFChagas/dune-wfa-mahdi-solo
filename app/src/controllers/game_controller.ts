@@ -107,6 +107,22 @@ import {
   rollCoriolisCombatDice,
 } from '../logic/coriolis_storm';
 import {
+  applyRocketLauncherAttackToSession,
+  augmentAirDecisionWithDesertWar,
+  countDesertTroopersOnBoard,
+  deployRocketLaunchersAtCamp,
+  getRemainingDesertWarTokens,
+  listAvailableFremenCampSymbols,
+  listEligibleFremenCampAreas,
+  placeFremenCamp,
+  rollRocketLauncherAttack,
+  spendBotDesertWarToken,
+  suggestBotDesertWarAction,
+  toggleSandridersCardSpent,
+  type BotDesertWarSuggestion,
+  type RocketLauncherAttackResult,
+} from '../logic/expansions/desert_war';
+import {
   SMUGGLER_DIE_ACTION_SPECS,
   allySmugglersWithAtreides,
   augmentAirDecisionWithSmugglers,
@@ -205,7 +221,9 @@ import type {
   CoriolisAreaAssessment,
   CoriolisImpactPreview,
   CoriolisRollResult,
+  FremenCampSymbol,
   MapAreaSpec,
+  MapSectorId,
   TerrainType,
 } from '../models/board';
 import type {
@@ -389,6 +407,47 @@ export interface GameController {
   toggleSmugglerDieUsed(session: GameSession): Promise<GameSession>;
   deploySmugglersAtBase(session: GameSession): Promise<GameSession>;
   defeatSmugglers(session: GameSession): Promise<GameSession>;
+  // Expansão The Desert War
+  getRemainingDesertWarTokens(session: GameSession): number;
+  countDesertTroopers(session: GameSession): {
+    readonly suspensors: number;
+    readonly rockets: number;
+    readonly sandriders: number;
+    readonly fremenCamps: number;
+  };
+  listAvailableFremenCampSymbols(session: GameSession): readonly FremenCampSymbol[];
+  listEligibleFremenCampAreas(session: GameSession): readonly {
+    readonly areaId: string;
+    readonly areaName: string;
+    readonly sector: MapSectorId;
+  }[];
+  placeFremenCamp(
+    session: GameSession,
+    areaId: string,
+    symbol: FremenCampSymbol,
+  ): Promise<GameSession>;
+  deployRocketLaunchersAtCamp(
+    session: GameSession,
+    areaId: string,
+    count?: number,
+  ): Promise<GameSession>;
+  rollRocketLauncherAttack(
+    sector: MapSectorId,
+    rocketCountInSector: number,
+  ): RocketLauncherAttackResult;
+  applyRocketLauncherAttack(
+    session: GameSession,
+    sector: MapSectorId,
+    destroyedHarvesterAreaIds: readonly string[],
+    destroyedAirZoneIds: readonly AirZoneId[],
+    sacrificeCampAreaId?: string,
+  ): Promise<GameSession>;
+  suggestBotDesertWarAction(session: GameSession): BotDesertWarSuggestion;
+  spendBotDesertWarToken(
+    session: GameSession,
+    autoApplyDeploy?: boolean,
+  ): Promise<GameSession>;
+  toggleSandridersCard(session: GameSession): Promise<GameSession>;
   getExpansionCatalog(): readonly ExpansionModuleSpec[];
   getZeroManualSetupGuide(session: GameSession): ZeroManualSetupGuide;
   drawRandomPrescienceForSetup(
@@ -1057,6 +1116,53 @@ export function createGameController(
       return persist(updated);
     },
 
+    getRemainingDesertWarTokens,
+    countDesertTroopers: (session) => countDesertTroopersOnBoard(session.board),
+    listAvailableFremenCampSymbols,
+    listEligibleFremenCampAreas: (session) =>
+      listEligibleFremenCampAreas(session.board),
+    placeFremenCamp(session, areaId, symbol) {
+      const updated = placeFremenCamp(session, areaId, symbol);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    deployRocketLaunchersAtCamp(session, areaId, count = 3) {
+      const updated = deployRocketLaunchersAtCamp(session, areaId, count);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    rollRocketLauncherAttack(sector, rocketCountInSector) {
+      return rollRocketLauncherAttack(sector, rocketCountInSector, () =>
+        nextInt(6),
+      );
+    },
+    applyRocketLauncherAttack(
+      session,
+      sector,
+      destroyedHarvesterAreaIds,
+      destroyedAirZoneIds,
+      sacrificeCampAreaId,
+    ) {
+      const updated = applyRocketLauncherAttackToSession(
+        session,
+        sector,
+        destroyedHarvesterAreaIds,
+        destroyedAirZoneIds,
+        sacrificeCampAreaId,
+      );
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+    suggestBotDesertWarAction,
+    spendBotDesertWarToken(session, autoApplyDeploy = true) {
+      const updated = spendBotDesertWarToken(session, autoApplyDeploy);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    toggleSandridersCard(session) {
+      return persist(toggleSandridersCardSpent(session));
+    },
+
     getExpansionCatalog: () => EXPANSION_MODULES_CATALOG,
 
     getZeroManualSetupGuide: (session) =>
@@ -1411,7 +1517,8 @@ export function createGameController(
         activeRow.carryalls,
         activeRow.ornithopters,
       );
-      return augmentAirDecisionWithSmugglers(base, session);
+      const withSmg = augmentAirDecisionWithSmugglers(base, session);
+      return augmentAirDecisionWithDesertWar(withSmg, session);
     },
 
     planAutonomousActionForDie(session, face) {
