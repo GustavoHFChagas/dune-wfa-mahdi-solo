@@ -4,6 +4,7 @@ import {
   DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
+  DEFAULT_SPACING_GUILD_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
   ROUND_PHASE_ORDER,
   type ActionDieFace,
@@ -33,6 +34,11 @@ import {
   applyRoundStartSmugglers,
   cleanupRoundEndSmugglers,
 } from './expansions/smugglers';
+import {
+  advanceRoundEndSpacingGuild,
+  applyHarkonnenSpiceImperiumActions,
+  clearSpaceFrigatesBeforeDesertHazards,
+} from './expansions/spacing_guild';
 import { dismissOldManForDesertHazards } from './expansions/stretch_goals';
 import { calculateSpiceHarvestPlan } from './spice_harvest';
 import {
@@ -92,6 +98,7 @@ export function createInitialGameSession(
     stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
     smugglers: DEFAULT_SMUGGLERS_STATE,
     desertWar: DEFAULT_DESERT_WAR_STATE,
+    spacingGuild: DEFAULT_SPACING_GUILD_STATE,
     matchLog: [],
     board: createInitialBoardState(),
     config: {
@@ -116,7 +123,9 @@ export function createInitialGameSession(
 export function setPhase(session: GameSession, phase: RoundPhase): GameSession {
   const next = { ...session, phase };
   if (phase === 'DESERT_HAZARDS' && session.phase !== 'DESERT_HAZARDS') {
-    return dismissOldManForDesertHazards(next);
+    return clearSpaceFrigatesBeforeDesertHazards(
+      dismissOldManForDesertHazards(next),
+    );
   }
   if (
     phase === 'ACTION_RESOLUTION' &&
@@ -319,10 +328,24 @@ export function applySpiceHarvestToSession(
   );
   const nextSupremacy = Math.min(10, session.supremacy + plan.supremacyGained);
   const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
-  return {
+  const permanentBribeBans: ImperiumFaction[] = [];
+  if (session.spacingGuild.staysInPlay.includes('CHOAM_BRIBES')) {
+    permanentBribeBans.push('CHOAM');
+  }
+  if (session.spacingGuild.staysInPlay.includes('SPACING_GUILD_BRIBES')) {
+    permanentBribeBans.push('SPACING_GUILD');
+  }
+  if (session.spacingGuild.staysInPlay.includes('LANDSRAAD_BRIBES')) {
+    permanentBribeBans.push('LANDSRAAD');
+  }
+  const mergedBans = Array.from(
+    new Set<ImperiumFaction>([...plan.activeBans, ...permanentBribeBans]),
+  );
+
+  const afterHarvest: GameSession = {
     ...session,
     imperiumLevels: plan.newLevels,
-    activeBans: plan.activeBans,
+    activeBans: mergedBans,
     spiceReserve: plan.newSpiceReserve,
     supremacy: nextSupremacy,
     regenerationTank: purgeRemovedLeadersFromTank(
@@ -336,6 +359,13 @@ export function applySpiceHarvestToSession(
       areas: clearedHarvestersAreas,
     },
   };
+
+  return applyHarkonnenSpiceImperiumActions(
+    afterHarvest,
+    session.imperiumLevels,
+    plan.newLevels,
+    plan.activeBans,
+  );
 }
 
 /**
@@ -352,7 +382,7 @@ export function finishRoundAndStartNext(
 ): GameSession {
   const nextSupremacy = Math.min(10, session.supremacy + 1);
   const feydInPlay = nextSupremacy >= 6 || session.feydEnteredEarly;
-  return cleanupRoundEndDesertWar(cleanupRoundEndSmugglers({
+  return advanceRoundEndSpacingGuild(cleanupRoundEndDesertWar(cleanupRoundEndSmugglers({
     ...session,
     round: session.round + 1,
     phase: 'ROUND_START',
@@ -390,7 +420,7 @@ export function finishRoundAndStartNext(
         AZ_CENTRAL_W: null,
       },
     },
-  }));
+  })));
 }
 
 /**

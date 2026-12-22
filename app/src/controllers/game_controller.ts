@@ -139,6 +139,20 @@ import {
   type SmugglerDieActionSpec,
 } from '../logic/expansions/smugglers';
 import {
+  SPACING_GUILD_STAYS_IN_PLAY_CATALOG,
+  applyAtreidesAerialBombardment,
+  applyImperiumAction,
+  getAerialBombardmentDiceCount,
+  getSuperiorTransportRange,
+  listEligibleLandingAreas,
+  placeGuildNavigator,
+  resolveAtreidesHeighlinerLanding,
+  rollAerialBombardment,
+  toggleSpacingGuildStaysInPlay,
+  type AerialBombardmentRollResult,
+  type StaysInPlayCardMeta,
+} from '../logic/expansions/spacing_guild';
+import {
   POSSIBLE_FUTURES_SCENARIOS,
   applyGameModeToSession,
   buildControlsForPreset,
@@ -263,6 +277,7 @@ import type {
   RoundPhase,
   SessionUnlockAlert,
   SietchId,
+  SpacingGuildStaysInPlayKey,
   SpiceHarvestPlan,
   StackingViolation,
   TsmfRowSpec,
@@ -448,6 +463,48 @@ export interface GameController {
     autoApplyDeploy?: boolean,
   ): Promise<GameSession>;
   toggleSandridersCard(session: GameSession): Promise<GameSession>;
+  // Expansão The Spacing Guild
+  getSpacingGuildStaysInPlayCatalog(): readonly StaysInPlayCardMeta[];
+  getAerialBombardmentDiceCount(
+    session: GameSession,
+    faction: 'HARKONNEN' | 'ATREIDES',
+  ): 3 | 5;
+  getSuperiorTransportRange(
+    session: GameSession,
+    faction: 'HARKONNEN' | 'ATREIDES',
+  ): 3 | 4;
+  listEligibleLandingAreas(
+    session: GameSession,
+    faction: 'HARKONNEN' | 'ATREIDES',
+  ): readonly {
+    readonly areaId: string;
+    readonly areaName: string;
+    readonly sector: string;
+  }[];
+  applyImperiumAction(
+    session: GameSession,
+    faction: 'HARKONNEN' | 'ATREIDES',
+    imperium: ImperiumFaction,
+  ): Promise<GameSession>;
+  resolveAtreidesLanding(
+    session: GameSession,
+    landingAreaId: string,
+  ): Promise<GameSession>;
+  rollAerialBombardment(diceCount: 3 | 5): AerialBombardmentRollResult;
+  applyAtreidesBombardment(
+    session: GameSession,
+    frigateAirZoneId: AirZoneId,
+    targetAreaId: string,
+    incomingHits: number,
+  ): Promise<GameSession>;
+  placeGuildNavigator(
+    session: GameSession,
+    airZoneId?: AirZoneId,
+  ): Promise<GameSession>;
+  toggleSpacingGuildStaysInPlay(
+    session: GameSession,
+    key: SpacingGuildStaysInPlayKey,
+  ): Promise<GameSession>;
   getExpansionCatalog(): readonly ExpansionModuleSpec[];
   getZeroManualSetupGuide(session: GameSession): ZeroManualSetupGuide;
   drawRandomPrescienceForSetup(
@@ -1161,6 +1218,54 @@ export function createGameController(
     },
     toggleSandridersCard(session) {
       return persist(toggleSandridersCardSpent(session));
+    },
+
+    getSpacingGuildStaysInPlayCatalog: () => SPACING_GUILD_STAYS_IN_PLAY_CATALOG,
+    getAerialBombardmentDiceCount,
+    getSuperiorTransportRange,
+    listEligibleLandingAreas: (session, faction) =>
+      listEligibleLandingAreas(
+        session.board,
+        faction,
+        session.destroyedSietches,
+      ),
+    applyImperiumAction(session, faction, imperium) {
+      const updated = applyImperiumAction(session, faction, imperium);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    resolveAtreidesLanding(session, landingAreaId) {
+      const updated = resolveAtreidesHeighlinerLanding(session, landingAreaId);
+      playCue(updated, 'win');
+      return persist(updated);
+    },
+    rollAerialBombardment(diceCount) {
+      return rollAerialBombardment(diceCount, () => nextInt(6));
+    },
+    applyAtreidesBombardment(
+      session,
+      frigateAirZoneId,
+      targetAreaId,
+      incomingHits,
+    ) {
+      const updated = applyAtreidesAerialBombardment(
+        session,
+        frigateAirZoneId,
+        targetAreaId,
+        incomingHits,
+      );
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+    placeGuildNavigator(session, airZoneId) {
+      const updated = placeGuildNavigator(session, airZoneId);
+      playCue(updated, 'apply');
+      return persist(updated);
+    },
+    toggleSpacingGuildStaysInPlay(session, key) {
+      const updated = toggleSpacingGuildStaysInPlay(session, key);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
     },
 
     getExpansionCatalog: () => EXPANSION_MODULES_CATALOG,

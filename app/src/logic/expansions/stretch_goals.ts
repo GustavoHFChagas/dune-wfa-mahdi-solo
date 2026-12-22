@@ -4,6 +4,7 @@ import {
   DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
+  DEFAULT_SPACING_GUILD_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
   type ActionDieFace,
   type AppControlPresetId,
@@ -681,6 +682,7 @@ export function applyGameModeToSession(
       stretchGoals: DEFAULT_STRETCH_GOALS_STATE,
       smugglers: DEFAULT_SMUGGLERS_STATE,
       desertWar: DEFAULT_DESERT_WAR_STATE,
+      spacingGuild: DEFAULT_SPACING_GUILD_STATE,
       config: {
         ...session.config,
         gameMode: 'CORE_PURE',

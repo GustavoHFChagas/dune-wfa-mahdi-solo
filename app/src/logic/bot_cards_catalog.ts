@@ -4,6 +4,7 @@ import type {
   PlanningDeckSide,
 } from '../models/game';
 import { POSSIBLE_FUTURES_HARKONNEN_CARDS } from './expansions/stretch_goals';
+import { SPACING_GUILD_BOT_CARDS } from './expansions/spacing_guild';
 import { getHarkonnenStackingLimit } from './imperium_bans';
 
 /**
@@ -574,7 +575,8 @@ export function searchBotCards(
 export function getBotCardById(id: string): BotPlanningCardSpec | undefined {
   return (
     ALL_BOT_PLANNING_CARDS.find((card) => card.id === id) ??
-    POSSIBLE_FUTURES_HARKONNEN_CARDS.find((card) => card.id === id)
+    POSSIBLE_FUTURES_HARKONNEN_CARDS.find((card) => card.id === id) ??
+    SPACING_GUILD_BOT_CARDS.find((card) => card.id === id)
   );
 }
 
