@@ -1039,4 +1039,62 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Onda 5B (The Spacing Guild): ativa expansão, executa Imperium Actions, desembarca Heighliner Atreides com Frigate e ativa carta permanente Crushers (5 dados)', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    await expect(page.getByTestId('spacing-guild-panel')).toHaveCount(0);
+
+    // Ativar Solo Expandido + The Spacing Guild
+    await page.getByRole('button', { name: /Core Puro/i }).click();
+    const selector = page.getByTestId('mode-and-controls-selector');
+    await selector.getByRole('button', { name: /Solo Expandido \(Modular\)/i }).click();
+    await selector.getByRole('button', { name: /The Spacing Guild/i }).click();
+    await page.getByRole('button', { name: /^Fechar$/ }).click();
+
+    const tsgPanel = page.getByTestId('spacing-guild-panel');
+    await expect(tsgPanel).toBeVisible();
+    await expect(tsgPanel.getByText(/Atreides Heighliner · Passo 0\/4/i)).toBeVisible();
+
+    // Atreides carrega 1 Frigate (CHOAM) e avança 4 passos (Guild) -> Landing Phase Atreides!
+    await tsgPanel.getByRole('button', { name: /CHOAM \(\+1 Frigate\)/i }).first().click();
+    const guildBtn = tsgPanel.getByRole('button', { name: /Guild \(\+1 Passo\)/i }).first();
+    for (let i = 0; i < 4; i += 1) {
+      await guildBtn.click();
+    }
+    await expect(page.getByTestId('atreides-landing-box')).toBeVisible();
+
+    // Desembarcar no Mapa -> posiciona Frigate Atreides (AF) e libera Aerial Bombardment
+    await tsgPanel.getByRole('button', { name: /Desembarcar no Mapa/i }).click();
+    await expect(page.getByTestId('aerial-bombardment-box')).toBeVisible();
+    await expect(tsgPanel.getByText(/3 Combat Dice/i)).toBeVisible();
+
+    // Ativar carta permanente Atreides Crushers -> Aerial Bombardment passa para 5 Combat Dice!
+    await tsgPanel.getByRole('button', { name: /Atreides Crushers/i }).click();
+    await expect(tsgPanel.getByText(/5 Combat Dice/i)).toBeVisible();
+
+    // Posicionar Guild Navigator (GN) e verificar no Mapa SVG
+    await tsgPanel.getByRole('button', { name: /Posicionar Guild Navigator/i }).click();
+    await switchTab(page, /Mapa/i, /Mapa/i);
+    await expect(page.getByText('AF', { exact: true })).toBeVisible();
+    await expect(page.getByText('GN', { exact: true })).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

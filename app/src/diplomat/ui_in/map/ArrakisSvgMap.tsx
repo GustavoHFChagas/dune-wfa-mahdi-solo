@@ -933,24 +933,35 @@ export function ArrakisSvgMap({
                           ? '#0369a1'
                           : vehicle === 'ESCORT_ORNITHOPTER'
                             ? '#991b1b'
-                            : vehicle === 'SMUGGLER_CARRYALL'
-                              ? '#92400e'
-                              : vehicle === 'SMUGGLER_ORNITHOPTER'
-                                ? '#047857'
-                                : '#1d4ed8'
+                            : vehicle === 'HARKONNEN_FRIGATE'
+                              ? '#7f1d1d'
+                              : vehicle === 'ATREIDES_FRIGATE'
+                                ? '#065f46'
+                                : vehicle === 'GUILD_NAVIGATOR'
+                                  ? '#581c87'
+                                  : vehicle === 'SMUGGLER_CARRYALL'
+                                    ? '#92400e'
+                                    : vehicle === 'SMUGGLER_ORNITHOPTER'
+                                      ? '#047857'
+                                      : '#1d4ed8'
                     }
                     fillOpacity={vehicle ? 0.96 : 0.85}
                     stroke={
                       isHighlighted
                         ? '#fbbf24'
-                        : vehicle === 'ESCORT_ORNITHOPTER'
+                        : vehicle === 'ESCORT_ORNITHOPTER' ||
+                            vehicle === 'HARKONNEN_FRIGATE'
                           ? '#fca5a5'
-                          : vehicle === 'SMUGGLER_CARRYALL' ||
-                              vehicle === 'SMUGGLER_ORNITHOPTER'
-                            ? '#fde047'
-                            : vehicle
-                              ? '#e0f2fe'
-                              : '#dbeafe'
+                          : vehicle === 'ATREIDES_FRIGATE'
+                            ? '#6ee7b7'
+                            : vehicle === 'GUILD_NAVIGATOR'
+                              ? '#e9d5ff'
+                              : vehicle === 'SMUGGLER_CARRYALL' ||
+                                  vehicle === 'SMUGGLER_ORNITHOPTER'
+                                ? '#fde047'
+                                : vehicle
+                                  ? '#e0f2fe'
+                                  : '#dbeafe'
                     }
                     strokeWidth={isHighlighted ? 3 : 2}
                   />
@@ -959,12 +970,10 @@ export function ArrakisSvgMap({
                     y={az.y + 3.5}
                     textAnchor="middle"
                     fontSize={
-                      vehicle === 'ESCORT_ORNITHOPTER' ||
-                      vehicle === 'SMUGGLER_CARRYALL' ||
-                      vehicle === 'SMUGGLER_ORNITHOPTER'
-                        ? '9'
+                      vehicle === 'CARRYALL' || vehicle === 'ORNITHOPTER'
+                        ? '11'
                         : vehicle
-                          ? '11'
+                          ? '9'
                           : '8'
                     }
                     fontWeight="800"
@@ -976,11 +985,17 @@ export function ArrakisSvgMap({
                         ? 'O'
                         : vehicle === 'ESCORT_ORNITHOPTER'
                           ? 'EO'
-                          : vehicle === 'SMUGGLER_CARRYALL'
-                            ? 'SC'
-                            : vehicle === 'SMUGGLER_ORNITHOPTER'
-                              ? 'SO'
-                              : 'AZ'}
+                          : vehicle === 'HARKONNEN_FRIGATE'
+                            ? 'HF'
+                            : vehicle === 'ATREIDES_FRIGATE'
+                              ? 'AF'
+                              : vehicle === 'GUILD_NAVIGATOR'
+                                ? 'GN'
+                                : vehicle === 'SMUGGLER_CARRYALL'
+                                  ? 'SC'
+                                  : vehicle === 'SMUGGLER_ORNITHOPTER'
+                                    ? 'SO'
+                                    : 'AZ'}
                   </text>
                   <title>
                     {az.name} ({vehicle ?? 'Vazia'}) — clique para alternar Carryall / Ornithopter

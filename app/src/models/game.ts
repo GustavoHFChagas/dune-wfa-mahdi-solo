@@ -609,6 +609,40 @@ export const DEFAULT_DESERT_WAR_STATE: DesertWarSessionState = {
   escortInLegionAreaId: null,
 };
 
+export type SpacingGuildStaysInPlayKey =
+  | 'HARKONNEN_SWORDMASTERS'
+  | 'HARKONNEN_CRUSHERS'
+  | 'HARKONNEN_TROOP_CARRIERS'
+  | 'ATREIDES_SWORDMASTERS'
+  | 'ATREIDES_CRUSHERS'
+  | 'ATREIDES_TROOP_CARRIERS'
+  | 'SPACING_GUILD_BRIBES'
+  | 'CHOAM_BRIBES'
+  | 'LANDSRAAD_BRIBES';
+
+export interface HeighlinerBoardState {
+  /** Posição no Space Board (0 = Starting space, 1..3 = em trânsito, 4 = Arrakis → Landing Phase) */
+  readonly step: number;
+  /** Space Frigates carregadas no Heighliner (0..3) */
+  readonly frigates: number;
+  /** Houses Major Troops carregadas no Heighliner (Setup inicia com 2 por facção!) */
+  readonly housesMajorTroops: number;
+}
+
+export interface SpacingGuildSessionState {
+  readonly harkonnenHeighliner: HeighlinerBoardState;
+  readonly atreidesHeighliner: HeighlinerBoardState;
+  readonly staysInPlay: readonly SpacingGuildStaysInPlayKey[];
+  readonly pendingAtreidesLanding: boolean;
+}
+
+export const DEFAULT_SPACING_GUILD_STATE: SpacingGuildSessionState = {
+  harkonnenHeighliner: { step: 0, frigates: 0, housesMajorTroops: 2 },
+  atreidesHeighliner: { step: 0, frigates: 0, housesMajorTroops: 2 },
+  staysInPlay: [],
+  pendingAtreidesLanding: false,
+};
+
 export const DEFAULT_APP_CONTROLS: AppControlsConfig = {
   botDecks: true,
   expansionMapPieces: true,
@@ -679,6 +713,7 @@ export interface GameSession {
   readonly stretchGoals: StretchGoalsSessionState;
   readonly smugglers: SmugglersSessionState;
   readonly desertWar: DesertWarSessionState;
+  readonly spacingGuild: SpacingGuildSessionState;
   readonly matchLog: readonly MatchLogEntry[];
   readonly board: BoardState;
   readonly config: GameConfig;

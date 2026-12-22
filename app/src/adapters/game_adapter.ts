@@ -4,6 +4,7 @@ import {
   DEFAULT_DESERT_WAR_STATE,
   DEFAULT_POSSIBLE_FUTURES_CONFIG,
   DEFAULT_SMUGGLERS_STATE,
+  DEFAULT_SPACING_GUILD_STATE,
   DEFAULT_STRETCH_GOALS_STATE,
   type AtreidesState,
   type BotPlanningDecksState,
@@ -42,7 +43,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 14,
+    schemaVersion: 15,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -125,6 +126,12 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
       removedFremenCamps: [...model.desertWar.removedFremenCamps],
       sandridersCardSpent: model.desertWar.sandridersCardSpent,
       escortInLegionAreaId: model.desertWar.escortInLegionAreaId,
+    },
+    spacingGuild: {
+      harkonnenHeighliner: { ...model.spacingGuild.harkonnenHeighliner },
+      atreidesHeighliner: { ...model.spacingGuild.atreidesHeighliner },
+      staysInPlay: [...model.spacingGuild.staysInPlay],
+      pendingAtreidesLanding: model.spacingGuild.pendingAtreidesLanding,
     },
     matchLog: model.matchLog.map((entry) => ({ ...entry })),
     board: {
@@ -272,6 +279,14 @@ export function trySessionWireToModel(
           escortInLegionAreaId: parsed.desertWar.escortInLegionAreaId,
         }
       : DEFAULT_DESERT_WAR_STATE,
+    spacingGuild: parsed.spacingGuild
+      ? {
+          harkonnenHeighliner: { ...parsed.spacingGuild.harkonnenHeighliner },
+          atreidesHeighliner: { ...parsed.spacingGuild.atreidesHeighliner },
+          staysInPlay: [...parsed.spacingGuild.staysInPlay],
+          pendingAtreidesLanding: parsed.spacingGuild.pendingAtreidesLanding,
+        }
+      : DEFAULT_SPACING_GUILD_STATE,
     matchLog: parsed.matchLog ?? [],
     board: resolvedBoard,
     config: (() => {

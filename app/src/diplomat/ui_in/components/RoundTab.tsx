@@ -28,6 +28,11 @@ const DesertWarPanel = lazy(() =>
     default: m.DesertWarPanel,
   })),
 );
+const SpacingGuildPanel = lazy(() =>
+  import('./SpacingGuildPanel').then((m) => ({
+    default: m.SpacingGuildPanel,
+  })),
+);
 import {
   ART_ASSETS,
   MiniThumb,
@@ -65,6 +70,7 @@ import {
   type PrescienceTriple,
   type RoundPhase,
   type SietchId,
+  type SpacingGuildStaysInPlayKey,
   type WizardFlowId,
 } from '../../../models/game';
 
@@ -127,6 +133,20 @@ interface RoundTabProps {
   ) => void;
   readonly onSpendBotDesertWarToken: (autoApplyDeploy?: boolean) => void;
   readonly onToggleSandridersCard: () => void;
+  readonly onApplyImperiumAction: (
+    faction: 'HARKONNEN' | 'ATREIDES',
+    imperium: ImperiumFaction,
+  ) => void;
+  readonly onResolveAtreidesLanding: (landingAreaId: string) => void;
+  readonly onApplyAtreidesBombardment: (
+    frigateAirZoneId: AirZoneId,
+    targetAreaId: string,
+    incomingHits: number,
+  ) => void;
+  readonly onPlaceGuildNavigator: () => void;
+  readonly onToggleSpacingGuildStaysInPlay: (
+    key: SpacingGuildStaysInPlayKey,
+  ) => void;
 }
 
 const ALL_SIETCHES: readonly SietchId[] = [
@@ -183,6 +203,11 @@ export function RoundTab({
   onApplyRocketAttack,
   onSpendBotDesertWarToken,
   onToggleSandridersCard,
+  onApplyImperiumAction,
+  onResolveAtreidesLanding,
+  onApplyAtreidesBombardment,
+  onPlaceGuildNavigator,
+  onToggleSpacingGuildStaysInPlay,
 }: RoundTabProps) {
   const currentPhaseInfo = PHASE_LABELS[session.phase];
 
@@ -409,6 +434,21 @@ export function RoundTab({
             onApplyRocketAttack={onApplyRocketAttack}
             onSpendBotDesertWarToken={onSpendBotDesertWarToken}
             onToggleSandridersCard={onToggleSandridersCard}
+          />
+        </Suspense>
+      )}
+
+      {/* The Spacing Guild · Space & Heighliner Boards — lazy-loaded apenas se ativo */}
+      {session.config.expansions.spacingGuild && (
+        <Suspense fallback={null}>
+          <SpacingGuildPanel
+            controller={controller}
+            session={session}
+            onApplyImperiumAction={onApplyImperiumAction}
+            onResolveAtreidesLanding={onResolveAtreidesLanding}
+            onApplyAtreidesBombardment={onApplyAtreidesBombardment}
+            onPlaceGuildNavigator={onPlaceGuildNavigator}
+            onToggleStaysInPlay={onToggleSpacingGuildStaysInPlay}
           />
         </Suspense>
       )}

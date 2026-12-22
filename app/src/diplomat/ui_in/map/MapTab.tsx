@@ -205,6 +205,9 @@ export function MapTab({
       else if (session.smugglers.status === 'ALLIED')
         cycle.push('SMUGGLER_ORNITHOPTER');
     }
+    if (session.config.expansions.spacingGuild && mapExpOn) {
+      cycle.push('HARKONNEN_FRIGATE', 'ATREIDES_FRIGATE', 'GUILD_NAVIGATOR');
+    }
     const idx = cycle.indexOf(current);
     const next = cycle[(idx + 1) % cycle.length] ?? null;
 

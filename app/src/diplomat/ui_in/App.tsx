@@ -694,6 +694,34 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onToggleSandridersCard={() =>
               applySessionUpdate(controller.toggleSandridersCard(session))
             }
+            onApplyImperiumAction={(faction, imperium) =>
+              applySessionUpdate(
+                controller.applyImperiumAction(session, faction, imperium),
+              )
+            }
+            onResolveAtreidesLanding={(landingAreaId) =>
+              applySessionUpdate(
+                controller.resolveAtreidesLanding(session, landingAreaId),
+              )
+            }
+            onApplyAtreidesBombardment={(azId, targetId, hits) =>
+              applySessionUpdate(
+                controller.applyAtreidesBombardment(
+                  session,
+                  azId,
+                  targetId,
+                  hits,
+                ),
+              )
+            }
+            onPlaceGuildNavigator={() =>
+              applySessionUpdate(controller.placeGuildNavigator(session))
+            }
+            onToggleSpacingGuildStaysInPlay={(key) =>
+              applySessionUpdate(
+                controller.toggleSpacingGuildStaysInPlay(session, key),
+              )
+            }
           />
         )}
 

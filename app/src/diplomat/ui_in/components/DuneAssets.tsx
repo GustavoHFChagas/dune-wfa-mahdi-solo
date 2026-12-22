@@ -89,6 +89,15 @@ export const DESERT_WAR_MINI_ASSETS = {
   fremenRocketLauncher: assetUrl('minis/fremen-rocket-launcher.webp'),
 } as const;
 
+export const SPACING_GUILD_MINI_ASSETS = {
+  guildNavigator: assetUrl('minis/guild-navigator.webp'),
+  housesMajorTroop: assetUrl('minis/houses-major-troop.webp'),
+  harkonnenHeighliner: assetUrl('minis/harkonnen-heighliner.webp'),
+  atreidesHeighliner: assetUrl('minis/atreides-heighliner.webp'),
+  harkonnenFrigate: assetUrl('minis/harkonnen-frigate.webp'),
+  atreidesFrigate: assetUrl('minis/atreides-frigate.webp'),
+} as const;
+
 interface MiniThumbProps {
   readonly src: string;
   readonly alt: string;

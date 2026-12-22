@@ -38,6 +38,9 @@ export type AirVehicleType =
   | 'ESCORT_ORNITHOPTER'
   | 'SMUGGLER_CARRYALL'
   | 'SMUGGLER_ORNITHOPTER'
+  | 'HARKONNEN_FRIGATE'
+  | 'ATREIDES_FRIGATE'
+  | 'GUILD_NAVIGATOR'
   | null;
 
 export interface MapAreaSpec {

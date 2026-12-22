@@ -172,6 +172,9 @@ export const airVehicleWireSchema = z
     'ESCORT_ORNITHOPTER',
     'SMUGGLER_CARRYALL',
     'SMUGGLER_ORNITHOPTER',
+    'HARKONNEN_FRIGATE',
+    'ATREIDES_FRIGATE',
+    'GUILD_NAVIGATOR',
   ])
   .nullable();
 
@@ -276,6 +279,31 @@ export const desertWarSessionWireSchema = z.object({
   escortInLegionAreaId: z.string().nullable(),
 });
 
+export const spacingGuildStaysInPlayWireSchema = z.enum([
+  'HARKONNEN_SWORDMASTERS',
+  'HARKONNEN_CRUSHERS',
+  'HARKONNEN_TROOP_CARRIERS',
+  'ATREIDES_SWORDMASTERS',
+  'ATREIDES_CRUSHERS',
+  'ATREIDES_TROOP_CARRIERS',
+  'SPACING_GUILD_BRIBES',
+  'CHOAM_BRIBES',
+  'LANDSRAAD_BRIBES',
+]);
+
+export const heighlinerBoardWireSchema = z.object({
+  step: z.number().int().min(0).max(4),
+  frigates: z.number().int().min(0).max(3),
+  housesMajorTroops: z.number().int().min(0).max(12),
+});
+
+export const spacingGuildSessionWireSchema = z.object({
+  harkonnenHeighliner: heighlinerBoardWireSchema,
+  atreidesHeighliner: heighlinerBoardWireSchema,
+  staysInPlay: z.array(spacingGuildStaysInPlayWireSchema),
+  pendingAtreidesLanding: z.boolean(),
+});
+
 export const gameSessionWireSchema = z.object({
   schemaVersion: z.union([
     z.literal(2),
@@ -291,6 +319,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(12),
     z.literal(13),
     z.literal(14),
+    z.literal(15),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),
@@ -333,6 +362,7 @@ export const gameSessionWireSchema = z.object({
   stretchGoals: stretchGoalsSessionWireSchema.optional(),
   smugglers: smugglersSessionWireSchema.optional(),
   desertWar: desertWarSessionWireSchema.optional(),
+  spacingGuild: spacingGuildSessionWireSchema.optional(),
   matchLog: z.array(matchLogEntryWireSchema).optional(),
   board: boardStateWireSchema.optional(),
   config: z.object({
