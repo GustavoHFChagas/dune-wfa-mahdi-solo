@@ -619,6 +619,15 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onToggleEyesOfIbad={() =>
               applySessionUpdate(controller.toggleEyesOfIbad(session))
             }
+            onDetonateFamilyAtomics={(target, displacementAreaId) =>
+              applySessionUpdate(
+                controller.detonateFamilyAtomics(
+                  session,
+                  target,
+                  displacementAreaId,
+                ),
+              )
+            }
             onOpenGuidedSetup={() => setSetupOpen(true)}
             onSummonOldMan={(sector) =>
               applySessionUpdate(controller.summonOldMan(session, sector))
@@ -776,6 +785,15 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onStartCombatFromDecision={handleStartCombatFromDecision}
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
+            }
+            onDetonateFamilyAtomics={(target, displacementAreaId) =>
+              applySessionUpdate(
+                controller.detonateFamilyAtomics(
+                  session,
+                  target,
+                  displacementAreaId,
+                ),
+              )
             }
             onOpenVisionScanner={
               renderVisionModal

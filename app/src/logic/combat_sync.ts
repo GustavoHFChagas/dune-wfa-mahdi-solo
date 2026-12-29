@@ -243,6 +243,7 @@ export function applyCombatOutcomeToSession(
     tacticalDeck: nextTacticalDeck,
     tacticalDiscard: nextTacticalDiscard,
     board: {
+      ...session.board,
       airZones: nextAirZones,
       areas: {
         ...session.board.areas,

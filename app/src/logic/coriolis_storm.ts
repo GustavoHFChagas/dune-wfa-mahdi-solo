@@ -7,7 +7,12 @@ import type {
   TerrainType,
 } from '../models/board';
 import type { GameSession, LegionComposition } from '../models/game';
-import { ARRAKIS_AREAS, ARRAKIS_AREA_BY_ID } from './arrakis_map';
+import {
+  ARRAKIS_AREAS,
+  ARRAKIS_AREA_BY_ID,
+  getEffectiveAreaTerrain,
+  getExposedCentralPlateauIds,
+} from './arrakis_map';
 import { allocateHarkonnenCasualties } from './combat_criteria';
 import { appendMatchLog } from './match_log';
 
@@ -121,7 +126,10 @@ export function assessCoriolisArea(
   const state = board.areas[areaId];
   if (!spec || !state) return null;
 
-  const specialHitsEach = getCoriolisSpecialHitsForTerrain(spec.terrain);
+  const effectiveTerrain = getEffectiveAreaTerrain(spec, board);
+  const exposedByAtomics = getExposedCentralPlateauIds(board).includes(spec.id);
+  const convertedByAtomics = board.familyAtomicsTarget === spec.id;
+  const specialHitsEach = getCoriolisSpecialHitsForTerrain(effectiveTerrain);
   const legion = hasActiveLegion(state.harkonnenLegion)
     ? state.harkonnenLegion
     : null;
@@ -131,7 +139,7 @@ export function assessCoriolisArea(
     return {
       areaId: spec.id,
       areaName: spec.name,
-      terrain: spec.terrain,
+      terrain: effectiveTerrain,
       vulnerability: 'NO_HARKONNEN',
       defaultDiceCount: CORIOLIS_DEFAULT_DICE,
       specialHitsEach,
@@ -144,11 +152,11 @@ export function assessCoriolisArea(
     };
   }
 
-  if (spec.terrain === 'MOUNTAIN') {
+  if (effectiveTerrain === 'MOUNTAIN') {
     return {
       areaId: spec.id,
       areaName: spec.name,
-      terrain: spec.terrain,
+      terrain: effectiveTerrain,
       vulnerability: 'PROTECTED_MOUNTAIN',
       defaultDiceCount: CORIOLIS_DEFAULT_DICE,
       specialHitsEach,
@@ -161,11 +169,11 @@ export function assessCoriolisArea(
     };
   }
 
-  if (PROTECTED_CENTRAL_PLATEAU_IDS.has(spec.id)) {
+  if (PROTECTED_CENTRAL_PLATEAU_IDS.has(spec.id) && !exposedByAtomics) {
     return {
       areaId: spec.id,
       areaName: spec.name,
-      terrain: spec.terrain,
+      terrain: effectiveTerrain,
       vulnerability: 'PROTECTED_CENTRAL_PLATEAU',
       defaultDiceCount: CORIOLIS_DEFAULT_DICE,
       specialHitsEach,
@@ -184,11 +192,16 @@ export function assessCoriolisArea(
       : specialHitsEach === 1
         ? 'Especial = 1 hit'
         : 'Especial = 0 hits';
+  const atomicsSuffix = convertedByAtomics
+    ? ' [Convertida em Deserto por Family Atomics]'
+    : exposedByAtomics
+      ? ' [Exposta permanentemente por Family Atomics]'
+      : '';
 
   return {
     areaId: spec.id,
     areaName: spec.name,
-    terrain: spec.terrain,
+    terrain: effectiveTerrain,
     vulnerability: 'VULNERABLE',
     defaultDiceCount: CORIOLIS_DEFAULT_DICE,
     specialHitsEach,
@@ -196,7 +209,7 @@ export function assessCoriolisArea(
     currentLegion: legion,
     hasSettlement,
     hasHarvester: state.hasHarvester,
-    reasonPt: `Exposta à Coriolis Storm (${TERRAIN_LABEL_PT[spec.terrain]}): role ${CORIOLIS_DEFAULT_DICE} Combat Dice — Espada = 1 hit, ${specialText}, Escudo = 0.`,
+    reasonPt: `Exposta à Coriolis Storm (${TERRAIN_LABEL_PT[effectiveTerrain]})${atomicsSuffix}: role ${CORIOLIS_DEFAULT_DICE} Combat Dice — Espada = 1 hit, ${specialText}, Escudo = 0.`,
   };
 }
 

@@ -19,6 +19,7 @@ import {
   SIETCH_AREA_ID_BY_SIETCH,
   countLegionLeaders,
   countLegionUnits,
+  getEffectiveAreaNeighbors,
   hasAnyAtreidesForces,
   hasAnyHarkonnenForces,
   isAreaFreeForHarkonnen,
@@ -139,7 +140,7 @@ export function computeSettlementThreat(
   const garrison = finePower(state?.harkonnenLegion);
 
   let threat = 0;
-  for (const neighborId of spec.neighbors) {
+  for (const neighborId of getEffectiveAreaNeighbors(settlementAreaId, board)) {
     const nSpec = ARRAKIS_AREA_BY_ID[neighborId];
     const nState = board.areas[neighborId];
     if (!nSpec || !nState || !hasAnyAtreidesForces(nState)) continue;
@@ -166,7 +167,7 @@ export function evaluateAtreidesReplyThreat(
     if (!hasAnyAtreidesForces(state)) continue;
     const atrPower = finePower(state?.atreidesLegion);
 
-    for (const neighborId of area.neighbors) {
+    for (const neighborId of getEffectiveAreaNeighbors(area.id, board)) {
       const nSpec = ARRAKIS_AREA_BY_ID[neighborId];
       const nState = board.areas[neighborId];
       if (!nSpec || !nState) continue;
@@ -239,7 +240,7 @@ export function evaluateBoardPosition(
     }
     const targetSpec = ARRAKIS_AREA_BY_ID[focusTargetAreaId];
     if (targetSpec) {
-      for (const nId of targetSpec.neighbors) {
+      for (const nId of getEffectiveAreaNeighbors(focusTargetAreaId, board)) {
         const st = board.areas[nId];
         if (hasAnyHarkonnenForces(st)) {
           score += 0.6 * basePower(st?.harkonnenLegion);
@@ -697,7 +698,7 @@ export function decideActionWithBrain(
     const myFine = finePower(movingLegion);
 
     // 1. Candidatos de ataque adjacente (Sietch ou Legião Atreides)
-    for (const neighborId of origin.neighbors) {
+    for (const neighborId of getEffectiveAreaNeighbors(origin.id, session.board)) {
       const targetSpec = ARRAKIS_AREA_BY_ID[neighborId];
       const targetState = session.board.areas[neighborId];
       if (!targetSpec || !targetState) continue;
@@ -744,7 +745,10 @@ export function decideActionWithBrain(
     if (profile.useOrnithopter) {
       const orniZone = findAvailableOrnithopterForArea(origin.id, session.board);
       if (orniZone) {
-        for (const twoAwayId of getAreasExactlyTwoStepsAway(origin.id)) {
+        for (const twoAwayId of getAreasExactlyTwoStepsAway(
+          origin.id,
+          session.board,
+        )) {
           const targetSpec = ARRAKIS_AREA_BY_ID[twoAwayId];
           const targetState = session.board.areas[twoAwayId];
           if (!targetSpec || !targetState || !targetSpec.sietchId) continue;
@@ -785,7 +789,7 @@ export function decideActionWithBrain(
     }
 
     // 3. Candidatos de movimento (1 passo) avaliados por posição + plano + lookahead
-    for (const destId of origin.neighbors) {
+    for (const destId of getEffectiveAreaNeighbors(origin.id, session.board)) {
       const destSpec = ARRAKIS_AREA_BY_ID[destId];
       const destState = session.board.areas[destId];
       if (!destSpec || !destState) continue;

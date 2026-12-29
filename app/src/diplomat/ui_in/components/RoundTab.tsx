@@ -55,6 +55,7 @@ import type {
 } from '../../../controllers/game_controller';
 import type {
   AirZoneId,
+  FamilyAtomicsTargetId,
   FremenCampSymbol,
   MapSectorId,
 } from '../../../models/board';
@@ -104,6 +105,10 @@ interface RoundTabProps {
   readonly onSlotAtreidesBg: () => void;
   readonly onAdjustAtreidesDice: (delta: number) => void;
   readonly onToggleEyesOfIbad: () => void;
+  readonly onDetonateFamilyAtomics: (
+    target: FamilyAtomicsTargetId,
+    displacementAreaId?: string,
+  ) => void;
   readonly onOpenGuidedSetup: () => void;
   readonly onSummonOldMan: (sector: OuterSectorId) => void;
   readonly onMoveOldMan: (nextSector: OuterSectorId) => void;
@@ -184,6 +189,7 @@ export function RoundTab({
   onSlotAtreidesBg,
   onAdjustAtreidesDice,
   onToggleEyesOfIbad,
+  onDetonateFamilyAtomics,
   onOpenGuidedSetup,
   onSummonOldMan,
   onMoveOldMan,
@@ -721,6 +727,8 @@ export function RoundTab({
         onSlotBgToken={onSlotAtreidesBg}
         onAdjustAtreidesDice={onAdjustAtreidesDice}
         onToggleEyesOfIbad={onToggleEyesOfIbad}
+        onDetonateFamilyAtomics={onDetonateFamilyAtomics}
+        onOpenMap={() => onOpenMapAction('NONE')}
       />
     </div>
   );

@@ -10,6 +10,8 @@ import {
   ARRAKIS_AREA_BY_ID,
   countLegionUnits,
   getConnectedAirZonesForArea,
+  getEffectiveAreaNeighbors,
+  getEffectiveAreaTerrain,
   isAreaFreeForHarkonnen,
 } from './arrakis_map';
 
@@ -35,7 +37,7 @@ export function computeAreaDistance(
     const area = ARRAKIS_AREA_BY_ID[current.id];
     if (!area) continue;
 
-    for (const neighborId of area.neighbors) {
+    for (const neighborId of getEffectiveAreaNeighbors(current.id, board)) {
       if (neighborId === toId) {
         return current.dist + 1;
       }
@@ -64,17 +66,19 @@ export function computeAreaDistance(
  * Retorna todas as áreas alcançáveis em exatamente 2 passos a partir de `fromId`
  * (usado para Troop-Transport via Ornithopter, que ignora obstáculos no caminho).
  */
-export function getAreasExactlyTwoStepsAway(fromId: string): readonly string[] {
+export function getAreasExactlyTwoStepsAway(
+  fromId: string,
+  board?: Pick<BoardState, 'familyAtomicsTarget'>,
+): readonly string[] {
   const start = ARRAKIS_AREA_BY_ID[fromId];
   if (!start) return [];
 
-  const directNeighbors = new Set<string>([fromId, ...start.neighbors]);
+  const firstRing = getEffectiveAreaNeighbors(fromId, board);
+  const directNeighbors = new Set<string>([fromId, ...firstRing]);
   const twoAway = new Set<string>();
 
-  for (const n1 of start.neighbors) {
-    const mid = ARRAKIS_AREA_BY_ID[n1];
-    if (!mid) continue;
-    for (const n2 of mid.neighbors) {
+  for (const n1 of firstRing) {
+    for (const n2 of getEffectiveAreaNeighbors(n1, board)) {
       if (!directNeighbors.has(n2)) {
         twoAway.add(n2);
       }
@@ -111,12 +115,14 @@ function getDistanceToNearestActiveSietch(
 
 function getTerrainTieScore(
   area: MapAreaSpec,
+  board: BoardState,
   hasWormsign: boolean,
 ): number {
   // Maior é melhor segundo prioridades 3, 4 e 5 do A3:
   // 3. Mountain (30) -> 4. Plateau/Minor Erg (20) -> 5. Desert sem Wormsign (10) -> Desert com Wormsign (0)
-  if (area.terrain === 'MOUNTAIN') return 30;
-  if (area.terrain === 'PLATEAU' || area.terrain === 'MINOR_ERG') return 20;
+  const effectiveTerrain = getEffectiveAreaTerrain(area, board);
+  if (effectiveTerrain === 'MOUNTAIN') return 30;
+  if (effectiveTerrain === 'PLATEAU' || effectiveTerrain === 'MINOR_ERG') return 20;
   return hasWormsign ? 0 : 10;
 }
 
@@ -191,12 +197,12 @@ export function findBestMoveStepTowardsTarget(
         board,
         destroyedSietches,
       ),
-      terrainScore: getTerrainTieScore(destSpec, destState.hasWormsign),
+      terrainScore: getTerrainTieScore(destSpec, board, destState.hasWormsign),
     });
   };
 
   // Movimentos de 1 passo
-  for (const neighborId of startSpec.neighbors) {
+  for (const neighborId of getEffectiveAreaNeighbors(fromId, board)) {
     evaluateCandidate(neighborId, null);
   }
 
@@ -205,7 +211,7 @@ export function findBestMoveStepTowardsTarget(
     ? findAvailableOrnithopterForArea(fromId, board)
     : null;
   if (orniZone) {
-    for (const twoAwayId of getAreasExactlyTwoStepsAway(fromId)) {
+    for (const twoAwayId of getAreasExactlyTwoStepsAway(fromId, board)) {
       evaluateCandidate(twoAwayId, orniZone);
     }
   }

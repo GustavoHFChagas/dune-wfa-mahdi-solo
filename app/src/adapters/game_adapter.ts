@@ -43,7 +43,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 15,
+    schemaVersion: 16,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -165,6 +165,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
         ]),
       ),
       airZones: { ...model.board.airZones },
+      familyAtomicsTarget: model.board.familyAtomicsTarget ?? null,
     },
     config: {
       combatEndRule: model.config.combatEndRule,
@@ -204,6 +205,7 @@ export function trySessionWireToModel(
           ...fallbackBoard.airZones,
           ...parsed.board.airZones,
         },
+        familyAtomicsTarget: parsed.board.familyAtomicsTarget ?? null,
       }
     : fallbackBoard;
 

@@ -13,6 +13,7 @@ import {
   ARRAKIS_AREA_BY_ID,
   SIETCH_AREA_ID_BY_SIETCH,
   countLegionUnits,
+  getEffectiveAreaTerrain,
   hasAnyHarkonnenForces,
   isAreaEmpty,
   isAreaFreeForHarkonnen,
@@ -268,7 +269,7 @@ export function previewBotCardExecution(
           const st = nextSession.board.areas[a.id];
           return (
             st !== undefined &&
-            isDesertTerrain(a.terrain) &&
+            isDesertTerrain(getEffectiveAreaTerrain(a, nextSession.board)) &&
             isAreaEmpty(a, st, nextSession.destroyedSietches)
           );
         }),
@@ -627,7 +628,7 @@ export function previewBotCardExecution(
         ARRAKIS_AREAS.filter((a) => {
           const st = nextSession.board.areas[a.id];
           return (
-            a.terrain === 'MOUNTAIN' &&
+            getEffectiveAreaTerrain(a, nextSession.board) === 'MOUNTAIN' &&
             st !== undefined &&
             isAreaFreeForHarkonnen(a, st, nextSession.destroyedSietches)
           );

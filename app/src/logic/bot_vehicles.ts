@@ -14,6 +14,8 @@ import {
   getAdjacentTacticalSectors,
   getConnectedAirZonesForArea,
   getConnectedAirZonesForTacticalSector,
+  getEffectiveAreaNeighbors,
+  getEffectiveAreaTerrain,
   hasAnyAtreidesForces,
   hasAnyHarkonnenForces,
   isAreaEmpty,
@@ -28,7 +30,7 @@ function isAdjacentToEnemyOrSietch(
   board: BoardState,
   destroyedSietches: readonly SietchId[],
 ): boolean {
-  for (const neighborId of area.neighbors) {
+  for (const neighborId of getEffectiveAreaNeighbors(area.id, board)) {
     const nSpec = ARRAKIS_AREA_BY_ID[neighborId];
     const nState = board.areas[neighborId];
     if (!nSpec || !nState) continue;
@@ -56,7 +58,7 @@ function pickBestHarvesterAreaInSector(
 ): { readonly area: MapAreaSpec; readonly tier: number } | null {
   const candidates = ARRAKIS_AREAS.filter((area) => {
     if (!areaMatchesTacticalSector(area, sector)) return false;
-    if (!isDesertTerrain(area.terrain)) return false;
+    if (!isDesertTerrain(getEffectiveAreaTerrain(area, board))) return false;
     const state = board.areas[area.id];
     if (!state || state.hasHarvester) return false;
     return isAreaFreeForHarkonnen(area, state, destroyedSietches);
@@ -68,7 +70,7 @@ function pickBestHarvesterAreaInSector(
     const state = board.areas[area.id]!;
     const empty = isAreaEmpty(area, state, destroyedSietches);
     const safe = !isAdjacentToEnemyOrSietch(area, board, destroyedSietches);
-    const isDeep = area.terrain === 'DEEP_DESERT';
+    const isDeep = getEffectiveAreaTerrain(area, board) === 'DEEP_DESERT';
 
     let tier = 4;
     if (empty && safe && isDeep) tier = 1;
@@ -246,7 +248,7 @@ export function planAirVehiclesPlacement(
     if (!hasAnyHarkonnenForces(areaState)) continue;
     const harkLegion = areaState!.harkonnenLegion!;
 
-    const twoAway = getAreasExactlyTwoStepsAway(area.id);
+    const twoAway = getAreasExactlyTwoStepsAway(area.id, board);
     const canAttackSietch = twoAway.some((destId) => {
       const destSpec = ARRAKIS_AREA_BY_ID[destId];
       const destState = board.areas[destId];

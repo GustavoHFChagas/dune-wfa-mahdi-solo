@@ -7,6 +7,7 @@ import type { GameSession, LegionComposition } from '../models/game';
 import {
   ARRAKIS_AREA_BY_ID,
   countLegionUnits,
+  getEffectiveAreaNeighbors,
   hasAnyHarkonnenForces,
 } from './arrakis_map';
 
@@ -57,7 +58,8 @@ export function getAtreidesReachOptions(
   const adjacentMoveSet = new Set<string>();
   const attackableSet = new Set<string>();
 
-  for (const nId of startSpec.neighbors) {
+  const startNeighbors = getEffectiveAreaNeighbors(fromAreaId, board);
+  for (const nId of startNeighbors) {
     if (isFreeForAtreidesMove(board, nId)) {
       adjacentMoveSet.add(nId);
     }
@@ -70,7 +72,7 @@ export function getAtreidesReachOptions(
   const sandVisited = new Set<string>();
   const queue: string[] = [];
 
-  for (const nId of startSpec.neighbors) {
+  for (const nId of startNeighbors) {
     const nState = board.areas[nId];
     if (
       nState &&
@@ -85,10 +87,7 @@ export function getAtreidesReachOptions(
   const sandridingMoveSet = new Set<string>();
   while (queue.length > 0) {
     const currentId = queue.shift()!;
-    const currentSpec = ARRAKIS_AREA_BY_ID[currentId];
-    if (!currentSpec) continue;
-
-    for (const nextId of currentSpec.neighbors) {
+    for (const nextId of getEffectiveAreaNeighbors(currentId, board)) {
       if (nextId === fromAreaId) continue;
       const nextState = board.areas[nextId];
       if (!nextState) continue;

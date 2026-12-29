@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Eye,
   Flame,
+  MapPin,
   Plus,
+  Radiation,
   Sparkles,
   Trophy,
   X,
 } from 'lucide-react';
 import type { GameController } from '../../../controllers/game_controller';
+import type { FamilyAtomicsTargetId } from '../../../models/board';
 import type {
   GameSession,
   PrescienceId,
@@ -33,6 +37,11 @@ interface AtreidesPresciencePanelProps {
   readonly onSlotBgToken: () => void;
   readonly onAdjustAtreidesDice: (delta: number) => void;
   readonly onToggleEyesOfIbad: () => void;
+  readonly onDetonateFamilyAtomics: (
+    target: FamilyAtomicsTargetId,
+    displacementAreaId?: string,
+  ) => void;
+  readonly onOpenMap: () => void;
 }
 
 const PRESCIENCE_TRACKS: readonly {
@@ -72,6 +81,8 @@ export function AtreidesPresciencePanel({
   onSlotBgToken,
   onAdjustAtreidesDice,
   onToggleEyesOfIbad,
+  onDetonateFamilyAtomics,
+  onOpenMap,
 }: AtreidesPresciencePanelProps) {
   const catalog = controller.getPrescienceCatalog();
   const availableToReveal = catalog.filter(
@@ -80,6 +91,28 @@ export function AtreidesPresciencePanel({
   const [selectedToReveal, setSelectedToReveal] = useState<PrescienceId>(
     availableToReveal[0]?.id ?? 'stunted_worms',
   );
+  const [selectedAtomicsTarget, setSelectedAtomicsTarget] =
+    useState<FamilyAtomicsTargetId>('rimwall-west');
+  const [selectedDisplacementId, setSelectedDisplacementId] =
+    useState<string>('');
+
+  const atomicsOptions = controller.getFamilyAtomicsOptions();
+  const atomicsUnlocked = controller.isFamilyAtomicsUnlocked(session);
+  const canDetonateAtomics = controller.canDetonateFamilyAtomics(session);
+  const detonatedTarget = session.board.familyAtomicsTarget ?? null;
+  const detonatedSpec = detonatedTarget
+    ? controller.getFamilyAtomicsOptionSpec(detonatedTarget)
+    : null;
+  const displacementInfo = canDetonateAtomics
+    ? controller.inspectFamilyAtomicsDisplacement(session, selectedAtomicsTarget)
+    : null;
+  const effectiveDisplacementId =
+    displacementInfo &&
+    displacementInfo.freeNeighborIds.includes(selectedDisplacementId)
+      ? selectedDisplacementId
+      : (displacementInfo?.freeNeighborIds[0] ?? '');
+  const mapAreas = controller.getMapAreas();
+  const areaNameById = Object.fromEntries(mapAreas.map((a) => [a.id, a.name]));
 
   const pool = controller.getAtreidesDicePool(session);
   const remaining = controller.getAtreidesRemainingDice(session);
@@ -302,6 +335,168 @@ export function AtreidesPresciencePanel({
             {item.label}
           </span>
         ))}
+      </div>
+
+      {/* Seção Dedicada: The Family Atomics (Armas da Família — Prescience 8+) */}
+      <div
+        data-testid="family-atomics-section"
+        className={`rounded-xl border p-3 space-y-2.5 ${
+          detonatedSpec
+            ? 'border-orange-500/70 bg-gradient-to-br from-orange-950/50 via-stone-950/90 to-red-950/35'
+            : canDetonateAtomics
+              ? 'border-amber-500/80 bg-gradient-to-br from-amber-950/50 via-stone-950/90 to-orange-950/40'
+              : 'border-stone-800 bg-stone-950/70'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Radiation
+              className={`h-4 w-4 ${
+                detonatedSpec
+                  ? 'text-orange-400'
+                  : canDetonateAtomics
+                    ? 'text-amber-400'
+                    : 'text-stone-500'
+              }`}
+            />
+            <div>
+              <p className="text-xs font-bold text-amber-100">
+                The Family Atomics (Armas da Família)
+              </p>
+              <p className="text-[11px] text-stone-400">
+                {detonatedSpec
+                  ? `Detonadas permanentemente em ${detonatedSpec.nameEn}.`
+                  : canDetonateAtomics
+                    ? 'Prescience 8+ atingida! Escolha 1 das 3 Montanhas para detonar no Mapa (Ação Livre, 1× por partida).'
+                    : `Desbloqueia ao atingir Passo 8 em qualquer trilha de Prescience (atual: ${maxP}/8).`}
+              </p>
+            </div>
+          </div>
+
+          {detonatedSpec && (
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="inline-flex items-center gap-1 rounded-lg border border-orange-500/70 bg-orange-950/60 px-2.5 py-1 text-[11px] font-bold text-orange-200 hover:bg-orange-900/60"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              Ver no Mapa
+            </button>
+          )}
+        </div>
+
+        {detonatedSpec && (
+          <div className="rounded-lg border border-orange-700/60 bg-stone-950/80 px-3 py-2 text-xs text-orange-100 space-y-1">
+            <p>{detonatedSpec.summaryPt}</p>
+            <p className="text-[11px] text-amber-300">
+              Platôs Centrais vulneráveis a Coriolis Storms e Sandworms:{' '}
+              <strong>{detonatedSpec.exposedPlateauNamesPt.join(' e ')}</strong>
+              {detonatedSpec.breachedBorders.length > 0
+                ? ' · Passagem aberta pela Shield Wall (S1-4 e S1-5).'
+                : ''}
+            </p>
+          </div>
+        )}
+
+        {canDetonateAtomics && (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {atomicsOptions.map((opt) => {
+                const selected = selectedAtomicsTarget === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAtomicsTarget(opt.id);
+                      setSelectedDisplacementId('');
+                    }}
+                    className={`rounded-xl border p-2.5 text-left space-y-1 transition ${
+                      selected
+                        ? 'border-amber-400 bg-amber-950/60 text-amber-50'
+                        : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-amber-700/60'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-amber-200">
+                      {opt.nameEn}
+                    </p>
+                    <p className="text-[10px] text-stone-300 leading-snug">
+                      Vira Deserto · Expõe:{' '}
+                      <strong className="text-orange-200">
+                        {opt.exposedPlateauNamesPt.join(' + ')}
+                      </strong>
+                    </p>
+                    {opt.breachedBorders.length > 0 && (
+                      <p className="text-[10px] font-semibold text-amber-300">
+                        Rompe muralha para S1-4 e S1-5!
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {displacementInfo?.occupantFaction && (
+              <div className="rounded-lg border border-amber-700/60 bg-amber-950/35 px-3 py-2 space-y-1.5 text-[11px]">
+                <p className="flex items-center gap-1.5 font-semibold text-amber-200">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  Há uma Legião{' '}
+                  {displacementInfo.occupantFaction === 'HARKONNEN'
+                    ? 'Harkonnen'
+                    : 'Atreides'}{' '}
+                  em {areaNameById[selectedAtomicsTarget] ?? selectedAtomicsTarget}!
+                </p>
+                {displacementInfo.willBeDestroyedIfDetonated ? (
+                  <p className="text-red-300 font-semibold">
+                    Nenhuma área livre adjacente disponível: a Legião será destruída na detonação!
+                  </p>
+                ) : (
+                  <label className="flex flex-wrap items-center gap-2 text-stone-200">
+                    <span>Deslocar figuras para:</span>
+                    <select
+                      aria-label="Área de deslocamento da Legião"
+                      value={effectiveDisplacementId}
+                      onChange={(e) => setSelectedDisplacementId(e.target.value)}
+                      className="rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-xs text-amber-100"
+                    >
+                      {displacementInfo.freeNeighborIds.map((nId) => (
+                        <option key={nId} value={nId}>
+                          {areaNameById[nId] ?? nId}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                onDetonateFamilyAtomics(
+                  selectedAtomicsTarget,
+                  effectiveDisplacementId || undefined,
+                )
+              }
+              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-stone-950 hover:bg-orange-500 transition"
+            >
+              <Radiation className="h-4 w-4" />
+              Detonar Family Atomics em{' '}
+              {
+                atomicsOptions.find((o) => o.id === selectedAtomicsTarget)
+                  ?.nameEn
+              }
+            </button>
+          </div>
+        )}
+
+        {!atomicsUnlocked && !detonatedSpec && (
+          <p className="text-[11px] text-stone-500">
+            Opções disponíveis ao desbloquear: <strong>Splintered Rock</strong> (expõe Hagga Basin),{' '}
+            <strong>Hole in the Rock</strong> (expõe Imperial Basin) ou{' '}
+            <strong>Rimwall West</strong> (rompe muralha S1-4/S1-5 e expõe Imperial Basin + Arrakeen).
+          </p>
+        )}
       </div>
 
       {/* Linha de Cartas de Prescience Reveladas (16 Cartas com checagem no mapa) */}

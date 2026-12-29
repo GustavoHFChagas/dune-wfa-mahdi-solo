@@ -1140,4 +1140,65 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Family Atomics: desbloqueia em Prescience 8, detona Rimwall West no mapa e expõe Arrakeen/Imperial Basin na Coriolis Storm', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    const atomicsSection = page.getByTestId('family-atomics-section');
+    await expect(atomicsSection).toBeVisible();
+    await expect(
+      atomicsSection.getByText(/Desbloqueia ao atingir Passo 8/i),
+    ).toBeVisible();
+
+    // Avançar Kwisatz Haderach até 8
+    const incKh = page.getByLabel('Aumentar Kwisatz Haderach');
+    for (let i = 0; i < 8; i += 1) {
+      await incKh.click();
+    }
+
+    await expect(
+      atomicsSection.getByRole('button', {
+        name: /Detonar Family Atomics em Rimwall West/i,
+      }),
+    ).toBeVisible();
+
+    // Detonar Rimwall West
+    await atomicsSection
+      .getByRole('button', { name: /Detonar Family Atomics em Rimwall West/i })
+      .click();
+
+    await expect(
+      atomicsSection.getByText(/Detonadas permanentemente em Rimwall West/i),
+    ).toBeVisible();
+
+    // Ir para o Mapa e conferir badge ATOMICS + barra ativa + exposição na Coriolis Storm
+    await atomicsSection.getByRole('button', { name: /Ver no Mapa/i }).click();
+    await expect(page.getByTestId('map-family-atomics-bar')).toBeVisible();
+    await expect(page.getByText('ATOMICS', { exact: true })).toBeVisible();
+
+    // Abrir modo Coriolis Storm e confirmar que Arrakeen agora está vulnerável
+    await page.getByRole('button', { name: /Coriolis/i }).click();
+    await expect(
+      page.getByText(/Exposta permanentemente por Family Atomics/i),
+    ).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });
