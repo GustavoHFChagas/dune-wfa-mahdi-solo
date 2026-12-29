@@ -413,12 +413,23 @@ export interface MatchLogEntry {
   readonly text: string;
 }
 
+export interface MentatCombatTrigger {
+  readonly attackerAreaId: string;
+  readonly attackerAreaName: string;
+  readonly defenderAreaId: string;
+  readonly defenderAreaName: string;
+  readonly isSurpriseAttack: boolean;
+  readonly noSietchContinueHit?: boolean | undefined;
+  readonly labelPt: string;
+}
+
 export interface CardExecutionPreview {
   readonly cardId: string;
   readonly canAutoApply: boolean;
   readonly summaryPt: string;
   readonly appliedStepsPt: readonly string[];
   readonly manualFollowUpPt: readonly string[];
+  readonly combatTrigger?: MentatCombatTrigger | undefined;
   readonly proposedSession: GameSession;
 }
 
@@ -472,6 +483,9 @@ export interface MentatDrawnCardItem {
   readonly deck: PlanningDeckSide;
   readonly status: MentatCardStatus;
   readonly chainedFrom?: string;
+  readonly appliedStepsPt?: readonly string[];
+  readonly manualFollowUpPt?: readonly string[];
+  readonly combatTrigger?: MentatCombatTrigger;
 }
 
 export type MentatResolutionMode =

@@ -874,6 +874,12 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onRunAutomatedMentat={() =>
               applySessionUpdate(controller.runAutomatedMentat(session))
             }
+            onRunAndAutoResolveMentat={() =>
+              applySessionUpdate(controller.runAndAutoResolveMentat(session))
+            }
+            onResolveAllPendingMentat={() =>
+              applySessionUpdate(controller.resolveAllPendingMentat(session))
+            }
             onResolveMentatCard={(instanceId, action) =>
               applySessionUpdate(
                 controller.resolveMentatCard(session, instanceId, action),
@@ -882,6 +888,13 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onClearActiveMentat={() =>
               applySessionUpdate(controller.clearActiveMentat(session))
             }
+            onStartMentatCombat={(trigger) => {
+              const ctx = controller.buildMentatCombatContext(session, trigger);
+              if (!ctx) return;
+              setActiveCombat(ctx);
+              setActiveTab('COMBAT');
+            }}
+            onOpenMap={() => openMapWithMode('NONE')}
             onRecordDiscard={(side) =>
               applySessionUpdate(controller.recordPlanningDiscard(session, side))
             }

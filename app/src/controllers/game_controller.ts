@@ -56,7 +56,9 @@ import {
   adjustReinforcementsDeckSession,
   createInitialBotDecks,
   previewNextMentatMode,
+  resolveAllPendingMentatCards,
   resolveMentatQueueCard,
+  startAndAutoResolveMentat,
   startAutomatedMentat,
   type MentatCardResolutionAction,
 } from '../logic/bot_planning_decks';
@@ -107,6 +109,7 @@ import { calculateCombatPower } from '../logic/combat_power';
 import {
   applyCombatOutcomeToSession,
   buildCombatContextFromDecision,
+  buildCombatContextFromMentatTrigger,
   buildManualAtreidesCombatContext,
 } from '../logic/combat_sync';
 import {
@@ -279,6 +282,7 @@ import type {
   ImperiumFaction,
   ImperiumStep,
   LegionComposition,
+  MentatCombatTrigger,
   MentatResolutionMode,
   OuterSectorId,
   PlanningDeckSide,
@@ -530,11 +534,17 @@ export interface GameController {
     readonly drawPlan: readonly PlanningDeckSide[];
   };
   runAutomatedMentat(session: GameSession): Promise<GameSession>;
+  runAndAutoResolveMentat(session: GameSession): Promise<GameSession>;
+  resolveAllPendingMentat(session: GameSession): Promise<GameSession>;
   resolveMentatCard(
     session: GameSession,
     instanceId: string,
     action: MentatCardResolutionAction,
   ): Promise<GameSession>;
+  buildMentatCombatContext(
+    session: GameSession,
+    trigger: MentatCombatTrigger,
+  ): ActiveCombatContext | null;
   clearActiveMentat(session: GameSession): Promise<GameSession>;
   recordPlanningDiscard(
     session: GameSession,
@@ -1351,10 +1361,26 @@ export function createGameController(
       return persistTransition(session, updated);
     },
 
+    runAndAutoResolveMentat(session) {
+      const updated = startAndAutoResolveMentat(session, nextInt);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+
+    resolveAllPendingMentat(session) {
+      const updated = resolveAllPendingMentatCards(session, nextInt);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+
     resolveMentatCard(session, instanceId, action) {
       const updated = resolveMentatQueueCard(session, instanceId, action, nextInt);
       playCue(updated, 'apply');
       return persistTransition(session, updated);
+    },
+
+    buildMentatCombatContext(session, trigger) {
+      return buildCombatContextFromMentatTrigger(session, trigger);
     },
 
     clearActiveMentat(session) {

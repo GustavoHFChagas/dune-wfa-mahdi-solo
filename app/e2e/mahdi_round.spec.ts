@@ -1201,4 +1201,48 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Mentat 1-Toque: sorteia, aplica automaticamente no Mapa e mantém relatório visível do que o Bot fez', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+
+    await switchTab(page, /Turno/i, /Bot/i);
+    await page
+      .getByRole('button', {
+        name: /Sortear & Aplicar Tudo no Mapa \(1 Toque\)/i,
+      })
+      .click();
+
+    const queue = page.getByTestId('mentat-resolution-queue');
+    await expect(queue).toBeVisible();
+    await expect(page.getByTestId('mentat-card-0')).toBeVisible();
+    await expect(page.getByTestId('mentat-card-1')).toBeVisible();
+
+    // Confirma que o relatório persistente de ações aplicadas permanece visível na tela
+    await expect(
+      queue.getByText(/Já aplicado pelo Bot no Mapa \(repita na sua mesa\):/i).first(),
+    ).toBeVisible();
+
+    // Atalho "Ver no Mapa" leva diretamente à aba do Mapa SVG
+    await queue.getByRole('button', { name: /Ver no Mapa/i }).click();
+    await expect(page.getByText(/Mapa Real \(101 Áreas\)/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });
