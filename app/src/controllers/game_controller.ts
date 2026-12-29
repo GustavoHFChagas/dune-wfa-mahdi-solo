@@ -87,8 +87,10 @@ import {
 import { appendMatchLog } from '../logic/match_log';
 import {
   allocateHarkonnenCasualties,
+  calculateAtreidesCombatDice,
   calculateReinforcementDiscard,
   shouldHarkonnenContinueAttack,
+  type AtreidesCombatDicePlan,
   type ContinueAttackDecision,
   type ReinforcementDicePlan,
 } from '../logic/combat_criteria';
@@ -687,6 +689,12 @@ export interface GameController {
     reinforcementsDeckCount: number,
     landsraadBanActive: boolean,
   ): ReinforcementDicePlan;
+  calculateAtreidesCombatDice(
+    atreidesUnits: number,
+    defendingSietchRank: number,
+    discardedPlanningCards?: number,
+    isSurpriseAttack?: boolean,
+  ): AtreidesCombatDicePlan;
   simulateCasualties(
     legion: LegionComposition,
     hits: number,
@@ -1723,6 +1731,7 @@ export function createGameController(
 
     calculateCombatPower,
     calculateReinforcements: calculateReinforcementDiscard,
+    calculateAtreidesCombatDice,
     simulateCasualties: allocateHarkonnenCasualties,
     evaluateContinueAttack: shouldHarkonnenContinueAttack,
     getWizardEntry: getWizardEntryNode,

@@ -104,6 +104,11 @@ export function CombatSpiceTab({
   const [settlementRank, setSettlementRank] = useState<number>(
     activeCombat ? activeCombat.defendingHarkonnenSettlementRank : 0,
   );
+  const [sietchRank, setSietchRank] = useState<number>(
+    activeCombat && activeCombat.isSietchAttack ? activeCombat.sietchRank : 0,
+  );
+  const [atrPlanningCards, setAtrPlanningCards] = useState<number>(0);
+  const [atrSurpriseAttack, setAtrSurpriseAttack] = useState<boolean>(false);
   const [incomingHits, setIncomingHits] = useState<number>(2);
   const [selectedHarkLeaders, setSelectedHarkLeaders] = useState<
     readonly HarkonnenNamedLeader[]
@@ -119,6 +124,9 @@ export function CombatSpiceTab({
     setHarkonnen(activeCombat.initialHarkonnen);
     setAtreides(activeCombat.initialAtreides);
     setSettlementRank(activeCombat.defendingHarkonnenSettlementRank);
+    setSietchRank(activeCombat.isSietchAttack ? activeCombat.sietchRank : 0);
+    setAtrPlanningCards(0);
+    setAtrSurpriseAttack(false);
   }, [activeCombat]);
 
   // Fase 4: Especiaria
@@ -149,6 +157,12 @@ export function CombatSpiceTab({
     settlementRank,
     session.reinforcementsDeckCount,
     landsraadBanActive,
+  );
+  const atreidesDicePlan = controller.calculateAtreidesCombatDice(
+    atrUnitsCount,
+    sietchRank,
+    atrPlanningCards,
+    atrSurpriseAttack,
   );
   const casualtiesPreview = controller.simulateCasualties(harkonnen, incomingHits);
   const continueVerdict = controller.evaluateContinueAttack(
@@ -374,57 +388,150 @@ export function CombatSpiceTab({
           </div>
         </div>
 
-        {/* Dados de Combate + Reinforcements Deck */}
-        <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-amber-200">
-              Dados de Combate Harkonnen (Defendendo Settlement Rank 0–3):
-            </span>
-            <div className="flex gap-1">
-              {[0, 1, 2, 3].map((rank) => (
-                <button
-                  key={rank}
-                  type="button"
-                  onClick={() => setSettlementRank(rank)}
-                  className={`h-7 w-7 rounded-md text-xs font-bold ${
-                    settlementRank === rank
-                      ? 'bg-amber-500 text-stone-950'
-                      : 'bg-stone-800 text-stone-400'
-                  }`}
-                >
-                  {rank}
-                </button>
-              ))}
+        {/* Dados de Combate (Harkonnen + Atreides lado a lado) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Dados de Combate Harkonnen + Reinforcements Deck */}
+          <div className="rounded-xl border border-red-900/50 bg-stone-950/80 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-red-200">
+                Dados de Combate Harkonnen (Settlement Rank 0–3):
+              </span>
+              <div className="flex gap-1">
+                {[0, 1, 2, 3].map((rank) => (
+                  <button
+                    key={rank}
+                    type="button"
+                    aria-label={`Harkonnen Settlement Rank ${rank}`}
+                    onClick={() => setSettlementRank(rank)}
+                    className={`h-7 w-7 rounded-md text-xs font-bold ${
+                      settlementRank === rank
+                        ? 'bg-amber-500 text-stone-950'
+                        : 'bg-stone-800 text-stone-400'
+                    }`}
+                  >
+                    {rank}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <p className="text-xs text-stone-300">
+              Dados base: <strong>{reinforcementPlan.baseDice}</strong> · Cartas do
+              Reinforcements Deck ({session.reinforcementsDeckCount} disp.) a descartar:{' '}
+              <strong className="text-amber-300">
+                {reinforcementPlan.cardsToDiscard}
+              </strong>{' '}
+              → Total:{' '}
+              <strong
+                data-testid="harkonnen-combat-dice-total"
+                className="text-red-200 dune-tech"
+              >
+                {reinforcementPlan.finalCombatDice} Combat Dice
+              </strong>
+            </p>
+
+            {reinforcementPlan.blockedByLandsraadBan && (
+              <p className="text-xs text-red-300 font-medium">
+                Landsraad Ban ATIVO: Harkonnen NÃO descarta cartas de reforço!
+              </p>
+            )}
+
+            {reinforcementPlan.cardsToDiscard > 0 && (
+              <button
+                type="button"
+                onClick={() => onSpendReinforcements(reinforcementPlan.cardsToDiscard)}
+                className="rounded-lg border border-amber-700/60 bg-amber-950/60 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
+              >
+                Descontar {reinforcementPlan.cardsToDiscard} carta(s) do Reinforcements Deck
+              </button>
+            )}
           </div>
 
-          <p className="text-xs text-stone-300">
-            Dados base: <strong>{reinforcementPlan.baseDice}</strong> · Cartas do
-            Reinforcements Deck ({session.reinforcementsDeckCount} disp.) a descartar:{' '}
-            <strong className="text-amber-300">
-              {reinforcementPlan.cardsToDiscard}
-            </strong>{' '}
-            → Total:{' '}
-            <strong className="text-amber-100">
-              {reinforcementPlan.finalCombatDice} Combat Dice
-            </strong>
-          </p>
+          {/* Dados de Combate Atreides */}
+          <div className="rounded-xl border border-emerald-900/50 bg-stone-950/80 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-emerald-200">
+                Dados de Combate Atreides (Sietch Rank 0–3):
+              </span>
+              <div className="flex gap-1">
+                {[0, 1, 2, 3].map((rank) => (
+                  <button
+                    key={rank}
+                    type="button"
+                    aria-label={`Atreides Sietch Rank ${rank}`}
+                    onClick={() => setSietchRank(rank)}
+                    className={`h-7 w-7 rounded-md text-xs font-bold ${
+                      sietchRank === rank
+                        ? 'bg-emerald-500 text-stone-950'
+                        : 'bg-stone-800 text-stone-400'
+                    }`}
+                  >
+                    {rank}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          {reinforcementPlan.blockedByLandsraadBan && (
-            <p className="text-xs text-red-300 font-medium">
-              Landsraad Ban ATIVO: Harkonnen NÃO descarta cartas de reforço!
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-stone-400">Planning Cards:</span>
+                <button
+                  type="button"
+                  aria-label="Diminuir Planning Cards Atreides"
+                  onClick={() => setAtrPlanningCards((c) => Math.max(0, c - 1))}
+                  className="h-6 w-6 rounded bg-stone-800 text-xs font-bold text-stone-200 hover:bg-stone-700"
+                >
+                  -
+                </button>
+                <span className="w-4 text-center font-bold text-emerald-200 dune-tech">
+                  {atrPlanningCards}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Aumentar Planning Cards Atreides"
+                  onClick={() => setAtrPlanningCards((c) => Math.min(6, c + 1))}
+                  className="h-6 w-6 rounded bg-stone-800 text-xs font-bold text-stone-200 hover:bg-stone-700"
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAtrSurpriseAttack((v) => !v)}
+                className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                  atrSurpriseAttack
+                    ? 'border-amber-500 bg-amber-950/70 text-amber-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                Surprise Attack (+1 R1){atrSurpriseAttack ? ' ON' : ''}
+              </button>
+            </div>
+
+            <p className="text-xs text-stone-300">
+              Unidades: <strong>{atreidesDicePlan.unitsDice}</strong>
+              {atreidesDicePlan.sietchBonus > 0
+                ? ` + Sietch ${atreidesDicePlan.sietchBonus}`
+                : ''}
+              {atreidesDicePlan.planningCardsBonus > 0
+                ? ` + ${atreidesDicePlan.planningCardsBonus} Carta(s)`
+                : ''}
+              {atreidesDicePlan.surpriseAttackBonus > 0 ? ' + 1 Surprise' : ''} →
+              Total:{' '}
+              <strong
+                data-testid="atreides-combat-dice-total"
+                className="text-emerald-200 dune-tech"
+              >
+                {atreidesDicePlan.finalCombatDice} Combat Dice
+              </strong>
+              {atreidesDicePlan.cappedAtMax && (
+                <span className="ml-1 text-[11px] text-amber-300">
+                  (máx. 6 dados)
+                </span>
+              )}
             </p>
-          )}
-
-          {reinforcementPlan.cardsToDiscard > 0 && (
-            <button
-              type="button"
-              onClick={() => onSpendReinforcements(reinforcementPlan.cardsToDiscard)}
-              className="rounded-lg border border-amber-700/60 bg-amber-950/60 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60"
-            >
-              Descontar {reinforcementPlan.cardsToDiscard} carta(s) do Reinforcements Deck
-            </button>
-          )}
+          </div>
         </div>
 
         {/* Conversor de Especiais (*) via Combat Strips de Named Leaders */}

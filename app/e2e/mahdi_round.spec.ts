@@ -1097,4 +1097,47 @@ test.describe('Dune: War for Arrakis — Mahdi Solo Companion (E2E)', () => {
     );
     expect(hasHorizontalOverflow).toBe(false);
   });
+
+  test('Combate: exibe Dados de Combate Atreides ao lado de Harkonnen com Sietch Rank, Planning Cards e Surprise Attack', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Round 1', exact: true }),
+    ).toBeVisible();
+    await switchTab(page, /Combate/i, /Combate/i);
+
+    await expect(page.getByTestId('harkonnen-combat-dice-total')).toBeVisible();
+    await expect(page.getByTestId('atreides-combat-dice-total')).toHaveText(
+      /2 Combat Dice/i,
+    );
+
+    // Selecionar Sietch Rank 2 + 1 Planning Card + Surprise Attack (+1 R1) -> 2 + 2 + 1 + 1 = 6 Combat Dice
+    await page.getByLabel('Atreides Sietch Rank 2').click();
+    await expect(page.getByTestId('atreides-combat-dice-total')).toHaveText(
+      /4 Combat Dice/i,
+    );
+    await page.getByLabel('Aumentar Planning Cards Atreides').click();
+    await expect(page.getByTestId('atreides-combat-dice-total')).toHaveText(
+      /5 Combat Dice/i,
+    );
+    await page.getByRole('button', { name: /Surprise Attack \(\+1 R1\)/i }).click();
+    await expect(page.getByTestId('atreides-combat-dice-total')).toHaveText(
+      /6 Combat Dice/i,
+    );
+
+    expect(consoleErrors).toEqual([]);
+    const hasHorizontalOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+  });
 });

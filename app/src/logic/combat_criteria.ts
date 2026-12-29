@@ -14,6 +14,52 @@ export interface ReinforcementDicePlan {
   readonly blockedByLandsraadBan: boolean;
 }
 
+export interface AtreidesCombatDicePlan {
+  readonly unitsDice: number;
+  readonly sietchBonus: number;
+  readonly baseDice: number;
+  readonly planningCardsBonus: number;
+  readonly surpriseAttackBonus: 0 | 1;
+  readonly rawTotal: number;
+  readonly finalCombatDice: number;
+  readonly cappedAtMax: boolean;
+}
+
+/**
+ * Regra oficial de Combat Dice do jogador Atreides:
+ * Unidades na Legião + Rank do Sietch (se defendendo Sietch) + Planning Cards descartadas
+ * + 1 dado se Surprise Attack (apenas 1º round). Limite absoluto de 6 Combat Dice.
+ */
+export function calculateAtreidesCombatDice(
+  atreidesUnitsCount: number,
+  defendingSietchRank: number,
+  discardedPlanningCards: number = 0,
+  isSurpriseAttack: boolean = false,
+): AtreidesCombatDicePlan {
+  const unitsDice = Math.max(0, Math.floor(atreidesUnitsCount));
+  const sietchBonus = Math.max(0, Math.min(3, Math.floor(defendingSietchRank)));
+  const planningCardsBonus = Math.max(
+    0,
+    Math.min(MAX_COMBAT_DICE, Math.floor(discardedPlanningCards)),
+  );
+  const surpriseAttackBonus: 0 | 1 = isSurpriseAttack ? 1 : 0;
+  const baseDice = Math.min(MAX_COMBAT_DICE, unitsDice + sietchBonus);
+  const rawTotal =
+    unitsDice + sietchBonus + planningCardsBonus + surpriseAttackBonus;
+  const finalCombatDice = Math.min(MAX_COMBAT_DICE, rawTotal);
+
+  return {
+    unitsDice,
+    sietchBonus,
+    baseDice,
+    planningCardsBonus,
+    surpriseAttackBonus,
+    rawTotal,
+    finalCombatDice,
+    cappedAtMax: rawTotal > MAX_COMBAT_DICE,
+  };
+}
+
 /**
  * Critério E (Combate):
  * Descarta cartas do Reinforcements Deck suficientes para Harkonnen rolar 6 Combat Dice

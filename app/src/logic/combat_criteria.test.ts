@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LegionComposition } from '../models/game';
 import {
   allocateHarkonnenCasualties,
+  calculateAtreidesCombatDice,
   calculateReinforcementDiscard,
   shouldHarkonnenContinueAttack,
 } from './combat_criteria';
@@ -92,5 +93,23 @@ describe('combat_criteria (Mahdi Solo Mode Critério E)', () => {
       shouldHarkonnenContinueAttack(hark, atr, { combatEndRule: 'FLOWCHART_STRICT' })
         .shouldContinue,
     ).toBe(false);
+  });
+
+  it('calcula Combat Dice Atreides com unidades, Sietch Rank, Planning Cards, Surprise Attack e teto de 6 dados', () => {
+    const base = calculateAtreidesCombatDice(2, 0, 0, false);
+    expect(base.unitsDice).toBe(2);
+    expect(base.sietchBonus).toBe(0);
+    expect(base.finalCombatDice).toBe(2);
+    expect(base.cappedAtMax).toBe(false);
+
+    const defendingSietch = calculateAtreidesCombatDice(2, 2, 1, false);
+    expect(defendingSietch.baseDice).toBe(4);
+    expect(defendingSietch.finalCombatDice).toBe(5);
+    expect(defendingSietch.cappedAtMax).toBe(false);
+
+    const surpriseCapped = calculateAtreidesCombatDice(4, 2, 1, true);
+    expect(surpriseCapped.rawTotal).toBe(8);
+    expect(surpriseCapped.finalCombatDice).toBe(6);
+    expect(surpriseCapped.cappedAtMax).toBe(true);
   });
 });
