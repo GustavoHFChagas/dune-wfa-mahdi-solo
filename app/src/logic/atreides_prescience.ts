@@ -8,6 +8,7 @@ import type {
 } from '../models/game';
 import {
   ARRAKIS_AREAS,
+  getEffectiveAreaTerrain,
   hasAnyAtreidesForces,
   hasAnyHarkonnenForces,
   isDesertTerrain,
@@ -476,7 +477,9 @@ export function evaluatePrescienceRequirement(
     case 'hidden_wind_traps':
       return formatCount(
         3,
-        atreidesAreas.filter((a) => a.terrain === 'MOUNTAIN'),
+        atreidesAreas.filter(
+          (a) => getEffectiveAreaTerrain(a, session.board) === 'MOUNTAIN',
+        ),
         'áreas de Montanha',
       );
     case 'dew_collectors':
@@ -489,7 +492,9 @@ export function evaluatePrescienceRequirement(
       return formatCount(
         4,
         atreidesAreas.filter(
-          (a) => isDesertTerrain(a.terrain) && !isLiveSietch(a.id),
+          (a) =>
+            isDesertTerrain(getEffectiveAreaTerrain(a, session.board)) &&
+            !isLiveSietch(a.id),
         ),
         'áreas de Deserto sem Sietch',
       );

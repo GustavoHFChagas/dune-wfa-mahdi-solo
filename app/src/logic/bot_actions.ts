@@ -17,6 +17,7 @@ import {
   SIETCH_AREA_ID_BY_SIETCH,
   countLegionLeaders,
   countLegionUnits,
+  getEffectiveAreaNeighbors,
   hasAnyAtreidesForces,
   hasAnyHarkonnenForces,
   toTacticalSector,
@@ -141,7 +142,6 @@ export function decideLeadershipOrStrategyAction(
   const sietchCandidates: SietchAttackCandidate[] = [];
 
   for (const fromId of eligibleOrigins) {
-    const fromSpec = ARRAKIS_AREA_BY_ID[fromId]!;
     const harkLegion = board.areas[fromId]!.harkonnenLegion!;
     const harkPower = calculateCombatPower(harkLegion);
 
@@ -166,13 +166,13 @@ export function decideLeadershipOrStrategyAction(
       });
     };
 
-    for (const neighborId of fromSpec.neighbors) {
+    for (const neighborId of getEffectiveAreaNeighbors(fromId, board)) {
       checkSietch(neighborId, null);
     }
 
     const orniZone = findAvailableOrnithopterForArea(fromId, board);
     if (orniZone) {
-      for (const twoAwayId of getAreasExactlyTwoStepsAway(fromId)) {
+      for (const twoAwayId of getAreasExactlyTwoStepsAway(fromId, board)) {
         checkSietch(twoAwayId, orniZone);
       }
     }
@@ -243,10 +243,9 @@ export function decideLeadershipOrStrategyAction(
   const legionCandidates: LegionAttackCandidate[] = [];
 
   for (const fromId of eligibleOrigins) {
-    const fromSpec = ARRAKIS_AREA_BY_ID[fromId]!;
     const harkLegion = board.areas[fromId]!.harkonnenLegion!;
 
-    for (const neighborId of fromSpec.neighbors) {
+    for (const neighborId of getEffectiveAreaNeighbors(fromId, board)) {
       const nState = board.areas[neighborId];
       if (!nState || !hasAnyAtreidesForces(nState)) continue;
       const atrLegion = nState.atreidesLegion!;
@@ -403,7 +402,11 @@ export function decideLeadershipOrStrategyAction(
 
   const nextAreas = { ...board.areas };
   let nextAirZones = { ...board.airZones };
-  let workingBoard: BoardState = { areas: nextAreas, airZones: nextAirZones };
+  let workingBoard: BoardState = {
+    ...board,
+    areas: nextAreas,
+    airZones: nextAirZones,
+  };
 
   const arrows: DecisionArrow[] = [];
   const highlightedAreas = new Set<string>([effectiveTargetId]);
@@ -433,15 +436,19 @@ export function decideLeadershipOrStrategyAction(
     let moveReason = '';
 
     if (distNow === 1) {
-      const mergeNeighbor = originSpec.neighbors.find((nId) => {
-        const nState = workingBoard.areas[nId];
-        if (!nState || !hasAnyHarkonnenForces(nState)) return false;
-        const nUnits = countLegionUnits(nState.harkonnenLegion);
-        return (
-          nUnits < effectiveStackingLimit &&
-          ARRAKIS_AREA_BY_ID[nId]?.neighbors.includes(effectiveTargetId)
-        );
-      });
+      const mergeNeighbor = getEffectiveAreaNeighbors(originId, workingBoard).find(
+        (nId) => {
+          const nState = workingBoard.areas[nId];
+          if (!nState || !hasAnyHarkonnenForces(nState)) return false;
+          const nUnits = countLegionUnits(nState.harkonnenLegion);
+          return (
+            nUnits < effectiveStackingLimit &&
+            getEffectiveAreaNeighbors(nId, workingBoard).includes(
+              effectiveTargetId,
+            )
+          );
+        },
+      );
       if (!mergeNeighbor) continue;
       destId = mergeNeighbor;
       moveReason = `Combinar legiões adjacentes ao [TS] ${targetName} em ${ARRAKIS_AREA_BY_ID[mergeNeighbor]?.name ?? mergeNeighbor}.`;
@@ -492,7 +499,11 @@ export function decideLeadershipOrStrategyAction(
       usedAirZones.push(usedOrni);
     }
 
-    workingBoard = { areas: { ...nextAreas }, airZones: { ...nextAirZones } };
+    workingBoard = {
+      ...workingBoard,
+      areas: { ...nextAreas },
+      airZones: { ...nextAirZones },
+    };
     movedDestinationIds.add(destId);
     highlightedAreas.add(originId);
     highlightedAreas.add(destId);

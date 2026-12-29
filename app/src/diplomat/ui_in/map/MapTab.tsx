@@ -5,6 +5,7 @@ import {
   Check,
   Cpu,
   MoveRight,
+  Radiation,
   RotateCcw,
   Swords,
   Trash2,
@@ -21,6 +22,7 @@ import {
   type AreaBoardState,
   type BotAutonomousDecision,
   type CombatDieFace,
+  type FamilyAtomicsTargetId,
 } from '../../../models/board';
 import type {
   ActionDieFace,
@@ -65,6 +67,10 @@ interface MapTabProps {
   readonly onStartAtreidesCombat: (fromAreaId: string, targetAreaId: string) => void;
   readonly onStartCombatFromDecision: (decision: BotAutonomousDecision) => void;
   readonly onSetBotBrain: (brain: BotBrainId) => void;
+  readonly onDetonateFamilyAtomics: (
+    target: FamilyAtomicsTargetId,
+    displacementAreaId?: string,
+  ) => void;
   readonly onOpenVisionScanner?: (() => void) | undefined;
 }
 
@@ -136,6 +142,7 @@ export function MapTab({
   onStartAtreidesCombat,
   onStartCombatFromDecision,
   onSetBotBrain,
+  onDetonateFamilyAtomics,
   onOpenVisionScanner,
 }: MapTabProps) {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(() => {
@@ -179,7 +186,17 @@ export function MapTab({
 
   const areas = controller.getMapAreas();
   const airZones = controller.getMapAirZones();
-  const impassableBorders = controller.getMapImpassableBorders();
+  const impassableBorders = controller.getMapImpassableBorders(session);
+  const canDetonateAtomics = controller.canDetonateFamilyAtomics(session);
+  const detonatedAtomicsTarget = session.board.familyAtomicsTarget ?? null;
+  const detonatedAtomicsSpec = detonatedAtomicsTarget
+    ? controller.getFamilyAtomicsOptionSpec(detonatedAtomicsTarget)
+    : null;
+  const atomicsOptions = controller.getFamilyAtomicsOptions();
+  const [atomicsDrawerOpen, setAtomicsDrawerOpen] = useState<boolean>(false);
+  const [atomicsTarget, setAtomicsTarget] =
+    useState<FamilyAtomicsTargetId>('rimwall-west');
+  const [atomicsDisplaceId, setAtomicsDisplaceId] = useState<string>('');
   const brainProfiles = controller.getBotBrainProfiles();
   const activeBrain = controller.getActiveBrainProfile(session);
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -529,6 +546,129 @@ export function MapTab({
         )}
       </section>
 
+      {/* Barra Rápida de Family Atomics no Mapa (quando Prescience 8+ ou já detonada) */}
+      {(canDetonateAtomics || detonatedAtomicsSpec) && (
+        <section
+          data-testid="map-family-atomics-bar"
+          className="rounded-2xl border border-orange-600/60 bg-gradient-to-r from-orange-950/50 via-stone-950/90 to-red-950/40 p-3.5 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-orange-300">
+              <Radiation className="h-4 w-4 text-orange-400 shrink-0" />
+              <div className="text-xs">
+                <p className="font-bold text-orange-100">
+                  {detonatedAtomicsSpec
+                    ? `Family Atomics Detonadas: ${detonatedAtomicsSpec.nameEn}`
+                    : 'Family Atomics Prontas para Detonar no Mapa! (Prescience 8+)'}
+                </p>
+                <p className="text-[11px] text-stone-300">
+                  {detonatedAtomicsSpec
+                    ? detonatedAtomicsSpec.summaryPt
+                    : 'Escolha Splintered Rock, Hole in the Rock ou Rimwall West para converter em Deserto e expor Platôs.'}
+                </p>
+              </div>
+            </div>
+            {canDetonateAtomics && (
+              <button
+                type="button"
+                onClick={() => setAtomicsDrawerOpen((open) => !open)}
+                className="rounded-xl bg-orange-600 px-3 py-1.5 text-xs font-bold text-stone-950 hover:bg-orange-500"
+              >
+                {atomicsDrawerOpen ? 'Fechar Opções' : 'Escolher Alvo Atomics'}
+              </button>
+            )}
+          </div>
+
+          {canDetonateAtomics && atomicsDrawerOpen && (
+            <div className="space-y-2 pt-1 border-t border-orange-900/50">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {atomicsOptions.map((opt) => {
+                  const selected = atomicsTarget === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setAtomicsTarget(opt.id);
+                        setAtomicsDisplaceId('');
+                        setSelectedAreaId(opt.id);
+                      }}
+                      className={`rounded-xl border p-2 text-left text-xs transition ${
+                        selected
+                          ? 'border-amber-400 bg-amber-950/60 text-amber-50'
+                          : 'border-stone-800 bg-stone-900/80 text-stone-300'
+                      }`}
+                    >
+                      <p className="font-bold text-amber-200">{opt.nameEn}</p>
+                      <p className="text-[10px] text-stone-300">
+                        Expõe: {opt.exposedPlateauNamesPt.join(' + ')}
+                        {opt.breachedBorders.length > 0
+                          ? ' · Abre Shield Wall (S1-4/S1-5)'
+                          : ''}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+              {(() => {
+                const disp = controller.inspectFamilyAtomicsDisplacement(
+                  session,
+                  atomicsTarget,
+                );
+                const chosenDisp = disp.freeNeighborIds.includes(atomicsDisplaceId)
+                  ? atomicsDisplaceId
+                  : (disp.freeNeighborIds[0] ?? '');
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {disp.occupantFaction ? (
+                      disp.willBeDestroyedIfDetonated ? (
+                        <span className="text-[11px] font-semibold text-red-300">
+                          Legião na área será destruída (sem área livre adjacente).
+                        </span>
+                      ) : (
+                        <label className="flex items-center gap-1.5 text-[11px] text-amber-200">
+                          <span>Deslocar legião para:</span>
+                          <select
+                            value={chosenDisp}
+                            onChange={(e) => setAtomicsDisplaceId(e.target.value)}
+                            className="rounded-md border border-stone-700 bg-stone-900 px-2 py-1 text-xs text-amber-100"
+                          >
+                            {disp.freeNeighborIds.map((id) => (
+                              <option key={id} value={id}>
+                                {areaById[id]?.name ?? id}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )
+                    ) : (
+                      <span className="text-[11px] text-stone-400">
+                        Nenhuma legião ocupando {areaById[atomicsTarget]?.name ?? atomicsTarget}.
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDetonateFamilyAtomics(
+                          atomicsTarget,
+                          chosenDisp || undefined,
+                        );
+                        setAtomicsDrawerOpen(false);
+                        setSelectedAreaId(atomicsTarget);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-stone-950 hover:bg-orange-500"
+                    >
+                      <Radiation className="h-3.5 w-3.5" />
+                      Confirmar Detonação no Mapa
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Mapa Interativo SVG (101 Áreas Reais com Polígonos e Texturas) */}
       <ArrakisSvgMap
         areas={areas}
@@ -597,7 +737,10 @@ export function MapTab({
               </h3>
               <p className="text-[11px] text-stone-400">
                 Setor: {selectedSpec.isAllCentral ? 'ALL CENTRAL' : selectedSpec.sector}{' '}
-                · Terreno: {selectedSpec.terrain}
+                · Terreno:{' '}
+                {session.board.familyAtomicsTarget === selectedSpec.id
+                  ? 'DESERT (Family Atomics)'
+                  : selectedSpec.terrain}
                 {selectedSpec.settlement
                   ? ` · Settlement Rank ${selectedSpec.settlement.rank}`
                   : ''}

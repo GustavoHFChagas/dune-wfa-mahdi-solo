@@ -43,7 +43,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 15,
+    schemaVersion: 17,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -85,6 +85,15 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
             deck: item.deck,
             status: item.status,
             ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+            ...(item.appliedStepsPt
+              ? { appliedStepsPt: [...item.appliedStepsPt] }
+              : {}),
+            ...(item.manualFollowUpPt
+              ? { manualFollowUpPt: [...item.manualFollowUpPt] }
+              : {}),
+            ...(item.combatTrigger
+              ? { combatTrigger: { ...item.combatTrigger } }
+              : {}),
           })),
         }
       : null,
@@ -165,6 +174,7 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
         ]),
       ),
       airZones: { ...model.board.airZones },
+      familyAtomicsTarget: model.board.familyAtomicsTarget ?? null,
     },
     config: {
       combatEndRule: model.config.combatEndRule,
@@ -204,6 +214,7 @@ export function trySessionWireToModel(
           ...fallbackBoard.airZones,
           ...parsed.board.airZones,
         },
+        familyAtomicsTarget: parsed.board.familyAtomicsTarget ?? null,
       }
     : fallbackBoard;
 
@@ -238,6 +249,15 @@ export function trySessionWireToModel(
             deck: item.deck,
             status: item.status,
             ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+            ...(item.appliedStepsPt
+              ? { appliedStepsPt: [...item.appliedStepsPt] }
+              : {}),
+            ...(item.manualFollowUpPt
+              ? { manualFollowUpPt: [...item.manualFollowUpPt] }
+              : {}),
+            ...(item.combatTrigger
+              ? { combatTrigger: { ...item.combatTrigger } }
+              : {}),
           })),
         }
       : null,

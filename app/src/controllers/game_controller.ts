@@ -21,9 +21,18 @@ import {
 import {
   ARRAKIS_AIR_ZONES,
   ARRAKIS_AREAS,
-  ARRAKIS_IMPASSABLE_BORDERS,
+  FAMILY_ATOMICS_OPTIONS,
   createInitialBoardState,
+  getEffectiveImpassableBorders,
+  getFamilyAtomicsOptionSpec,
 } from '../logic/arrakis_map';
+import {
+  canDetonateFamilyAtomics,
+  detonateFamilyAtomics,
+  inspectFamilyAtomicsDisplacement,
+  isFamilyAtomicsUnlocked,
+  type FamilyAtomicsDisplacementInfo,
+} from '../logic/family_atomics';
 import {
   PRESCIENCE_CARDS,
   addRevealedPrescienceCard,
@@ -47,7 +56,9 @@ import {
   adjustReinforcementsDeckSession,
   createInitialBotDecks,
   previewNextMentatMode,
+  resolveAllPendingMentatCards,
   resolveMentatQueueCard,
+  startAndAutoResolveMentat,
   startAutomatedMentat,
   type MentatCardResolutionAction,
 } from '../logic/bot_planning_decks';
@@ -98,6 +109,7 @@ import { calculateCombatPower } from '../logic/combat_power';
 import {
   applyCombatOutcomeToSession,
   buildCombatContextFromDecision,
+  buildCombatContextFromMentatTrigger,
   buildManualAtreidesCombatContext,
 } from '../logic/combat_sync';
 import {
@@ -237,6 +249,8 @@ import type {
   CoriolisAreaAssessment,
   CoriolisImpactPreview,
   CoriolisRollResult,
+  FamilyAtomicsOptionSpec,
+  FamilyAtomicsTargetId,
   FremenCampSymbol,
   MapAreaSpec,
   MapSectorId,
@@ -268,6 +282,7 @@ import type {
   ImperiumFaction,
   ImperiumStep,
   LegionComposition,
+  MentatCombatTrigger,
   MentatResolutionMode,
   OuterSectorId,
   PlanningDeckSide,
@@ -519,11 +534,17 @@ export interface GameController {
     readonly drawPlan: readonly PlanningDeckSide[];
   };
   runAutomatedMentat(session: GameSession): Promise<GameSession>;
+  runAndAutoResolveMentat(session: GameSession): Promise<GameSession>;
+  resolveAllPendingMentat(session: GameSession): Promise<GameSession>;
   resolveMentatCard(
     session: GameSession,
     instanceId: string,
     action: MentatCardResolutionAction,
   ): Promise<GameSession>;
+  buildMentatCombatContext(
+    session: GameSession,
+    trigger: MentatCombatTrigger,
+  ): ActiveCombatContext | null;
   clearActiveMentat(session: GameSession): Promise<GameSession>;
   recordPlanningDiscard(
     session: GameSession,
@@ -599,7 +620,25 @@ export interface GameController {
   // Fase 2 — Mapa & Bot Autônomo
   getMapAreas(): readonly MapAreaSpec[];
   getMapAirZones(): readonly AirZoneSpec[];
-  getMapImpassableBorders(): readonly (readonly [string, string])[];
+  getMapImpassableBorders(
+    session?: GameSession,
+  ): readonly (readonly [string, string])[];
+  // The Family Atomics (Prescience 8+)
+  getFamilyAtomicsOptions(): readonly FamilyAtomicsOptionSpec[];
+  getFamilyAtomicsOptionSpec(
+    target: FamilyAtomicsTargetId,
+  ): FamilyAtomicsOptionSpec;
+  isFamilyAtomicsUnlocked(session: GameSession): boolean;
+  canDetonateFamilyAtomics(session: GameSession): boolean;
+  inspectFamilyAtomicsDisplacement(
+    session: GameSession,
+    target: FamilyAtomicsTargetId,
+  ): FamilyAtomicsDisplacementInfo;
+  detonateFamilyAtomics(
+    session: GameSession,
+    target: FamilyAtomicsTargetId,
+    displacementAreaId?: string,
+  ): Promise<GameSession>;
   updateAreaState(
     session: GameSession,
     areaId: string,
@@ -1322,10 +1361,26 @@ export function createGameController(
       return persistTransition(session, updated);
     },
 
+    runAndAutoResolveMentat(session) {
+      const updated = startAndAutoResolveMentat(session, nextInt);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+
+    resolveAllPendingMentat(session) {
+      const updated = resolveAllPendingMentatCards(session, nextInt);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
+
     resolveMentatCard(session, instanceId, action) {
       const updated = resolveMentatQueueCard(session, instanceId, action, nextInt);
       playCue(updated, 'apply');
       return persistTransition(session, updated);
+    },
+
+    buildMentatCombatContext(session, trigger) {
+      return buildCombatContextFromMentatTrigger(session, trigger);
     },
 
     clearActiveMentat(session) {
@@ -1531,7 +1586,19 @@ export function createGameController(
     // === FASE 2: MAPA & BOT AUTÔNOMO ===
     getMapAreas: () => ARRAKIS_AREAS,
     getMapAirZones: () => ARRAKIS_AIR_ZONES,
-    getMapImpassableBorders: () => ARRAKIS_IMPASSABLE_BORDERS,
+    getMapImpassableBorders: (session) =>
+      getEffectiveImpassableBorders(session?.board),
+    getFamilyAtomicsOptions: () => FAMILY_ATOMICS_OPTIONS,
+    getFamilyAtomicsOptionSpec,
+    isFamilyAtomicsUnlocked,
+    canDetonateFamilyAtomics,
+    inspectFamilyAtomicsDisplacement,
+    detonateFamilyAtomics(session, target, displacementAreaId) {
+      const updated = detonateFamilyAtomics(session, target, displacementAreaId);
+      if (updated === session) return Promise.resolve(session);
+      playCue(updated, 'apply');
+      return persistTransition(session, updated);
+    },
 
     updateAreaState(session, areaId, nextArea) {
       return persist({

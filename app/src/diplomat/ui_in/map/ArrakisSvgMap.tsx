@@ -220,14 +220,17 @@ export function ArrakisSvgMap({
   const geometry = useMemo(() => {
     const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
     const cells = areas.map((area) => {
-      const texKey = getTerrainTexKey(area);
+      const isAtomicsCrater = board.familyAtomicsTarget === area.id;
+      const texKey = isAtomicsCrater ? 'desert' : getTerrainTexKey(area);
       const elevated =
-        texKey === 'mountain' || texKey === 'plateau' || texKey === 'pole';
+        !isAtomicsCrater &&
+        (texKey === 'mountain' || texKey === 'plateau' || texKey === 'pole');
       return {
         area,
         d: toPolygonPath(area.polygon),
         texKey,
         elevated,
+        isAtomicsCrater,
       };
     });
 
@@ -245,7 +248,7 @@ export function ArrakisSvgMap({
       .filter((x): x is { key: string; d: string } => x !== null);
 
     return { areaById, cells, impassablePaths };
-  }, [areas, impassableBorders]);
+  }, [areas, impassableBorders, board.familyAtomicsTarget]);
 
   const highlightedAreas = new Set(previewDecision?.highlightedAreaIds ?? []);
   const highlightedZones = new Set(previewDecision?.highlightedAirZoneIds ?? []);
@@ -395,6 +398,17 @@ export function ArrakisSvgMap({
                       <path
                         d={d}
                         fill="url(#deep-desert-ripples)"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {board.familyAtomicsTarget === area.id && (
+                      <path
+                        d={d}
+                        fill="#f97316"
+                        fillOpacity="0.2"
+                        stroke="#fb923c"
+                        strokeWidth="2.4"
+                        strokeDasharray="6 3"
                         pointerEvents="none"
                       />
                     )}
@@ -583,6 +597,32 @@ export function ArrakisSvgMap({
                       strokeWidth="3"
                       strokeDasharray="5 3"
                     />
+                  )}
+
+                  {/* Cratera permanente de Family Atomics */}
+                  {board.familyAtomicsTarget === area.id && (
+                    <g transform={`translate(${area.x}, ${area.y - 16})`}>
+                      <rect
+                        x="-22"
+                        y="-7"
+                        width="44"
+                        height="13"
+                        rx="3"
+                        fill="#7c2d12"
+                        stroke="#fb923c"
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="2.5"
+                        textAnchor="middle"
+                        fontSize="7.5"
+                        fontWeight="800"
+                        fill="#ffedd5"
+                      >
+                        ATOMICS
+                      </text>
+                    </g>
                   )}
 
                   {/* Ecological Testing Station */}

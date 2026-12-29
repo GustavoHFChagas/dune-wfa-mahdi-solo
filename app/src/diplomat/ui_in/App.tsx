@@ -619,6 +619,15 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onToggleEyesOfIbad={() =>
               applySessionUpdate(controller.toggleEyesOfIbad(session))
             }
+            onDetonateFamilyAtomics={(target, displacementAreaId) =>
+              applySessionUpdate(
+                controller.detonateFamilyAtomics(
+                  session,
+                  target,
+                  displacementAreaId,
+                ),
+              )
+            }
             onOpenGuidedSetup={() => setSetupOpen(true)}
             onSummonOldMan={(sector) =>
               applySessionUpdate(controller.summonOldMan(session, sector))
@@ -777,6 +786,15 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onSetBotBrain={(brain) =>
               applySessionUpdate(controller.setBotBrain(session, brain))
             }
+            onDetonateFamilyAtomics={(target, displacementAreaId) =>
+              applySessionUpdate(
+                controller.detonateFamilyAtomics(
+                  session,
+                  target,
+                  displacementAreaId,
+                ),
+              )
+            }
             onOpenVisionScanner={
               renderVisionModal
                 ? () => {
@@ -856,6 +874,12 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onRunAutomatedMentat={() =>
               applySessionUpdate(controller.runAutomatedMentat(session))
             }
+            onRunAndAutoResolveMentat={() =>
+              applySessionUpdate(controller.runAndAutoResolveMentat(session))
+            }
+            onResolveAllPendingMentat={() =>
+              applySessionUpdate(controller.resolveAllPendingMentat(session))
+            }
             onResolveMentatCard={(instanceId, action) =>
               applySessionUpdate(
                 controller.resolveMentatCard(session, instanceId, action),
@@ -864,6 +888,13 @@ export function App({ controller, renderVisionModal }: AppProps) {
             onClearActiveMentat={() =>
               applySessionUpdate(controller.clearActiveMentat(session))
             }
+            onStartMentatCombat={(trigger) => {
+              const ctx = controller.buildMentatCombatContext(session, trigger);
+              if (!ctx) return;
+              setActiveCombat(ctx);
+              setActiveTab('COMBAT');
+            }}
+            onOpenMap={() => openMapWithMode('NONE')}
             onRecordDiscard={(side) =>
               applySessionUpdate(controller.recordPlanningDiscard(session, side))
             }
