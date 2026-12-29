@@ -4,7 +4,11 @@ import {
   type BotAutonomousDecision,
   type CombatOutcomeInput,
 } from '../models/board';
-import type { GameSession, LegionComposition } from '../models/game';
+import type {
+  GameSession,
+  LegionComposition,
+  MentatCombatTrigger,
+} from '../models/game';
 import { ARRAKIS_AREA_BY_ID, countLegionUnits } from './arrakis_map';
 import {
   advanceAllPrescienceMarkers,
@@ -60,6 +64,42 @@ export function buildCombatContextFromDecision(
     sietchRank: defenderState.sietchRank,
     defendingHarkonnenSettlementRank: 0,
     usedOrnithopterAirZone: decision.highlightedAirZoneIds[0] ?? null,
+    initialHarkonnen: attackerState.harkonnenLegion ?? EMPTY_LEGION_COMPOSITION,
+    initialAtreides: defenderState.atreidesLegion ?? EMPTY_LEGION_COMPOSITION,
+  };
+}
+
+/**
+ * Constrói o contexto de combate vinculado ao mapa a partir de um ataque disparado
+ * por uma Planning Card da Ação MENTAT do Bot.
+ */
+export function buildCombatContextFromMentatTrigger(
+  session: GameSession,
+  trigger: MentatCombatTrigger,
+): ActiveCombatContext | null {
+  const attackerSpec = ARRAKIS_AREA_BY_ID[trigger.attackerAreaId];
+  const defenderSpec = ARRAKIS_AREA_BY_ID[trigger.defenderAreaId];
+  const attackerState = session.board.areas[trigger.attackerAreaId];
+  const defenderState = session.board.areas[trigger.defenderAreaId];
+  if (!attackerSpec || !defenderSpec || !attackerState || !defenderState) {
+    return null;
+  }
+
+  const isSietchAttack =
+    defenderSpec.sietchId !== undefined &&
+    !session.destroyedSietches.includes(defenderSpec.sietchId);
+
+  return {
+    attackerFaction: 'HARKONNEN',
+    attackerAreaId: attackerSpec.id,
+    attackerAreaName: attackerSpec.name,
+    defenderAreaId: defenderSpec.id,
+    defenderAreaName: defenderSpec.name,
+    isSietchAttack,
+    sietchId: isSietchAttack ? (defenderSpec.sietchId ?? null) : null,
+    sietchRank: defenderState.sietchRank,
+    defendingHarkonnenSettlementRank: 0,
+    usedOrnithopterAirZone: null,
     initialHarkonnen: attackerState.harkonnenLegion ?? EMPTY_LEGION_COMPOSITION,
     initialAtreides: defenderState.atreidesLegion ?? EMPTY_LEGION_COMPOSITION,
   };

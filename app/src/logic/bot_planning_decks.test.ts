@@ -6,6 +6,7 @@ import {
   createInitialBotDecks,
   drawFromPlanningDeck,
   resolveMentatQueueCard,
+  startAndAutoResolveMentat,
   startAutomatedMentat,
 } from './bot_planning_decks';
 import {
@@ -152,5 +153,30 @@ describe('bot_planning_decks (PR 3B — Reinforcements Deck & Automated Mentat)'
     );
     expect(sentToReinf.botDecks.reinforcementsDeck).toContain('sandmasters');
     expect(sentToReinf.reinforcementsDeckCount).toBe(1);
+  });
+
+  it('startAndAutoResolveMentat resolve tudo em 1 toque (incluindo cadeia), roteia cartas sem efeito para Reinforcements e persiste relatório detalhado', () => {
+    const base = createInitialGameSession(zeroRng);
+    // Topo Harkonnen = sandmasters (3 Harvesters + 1 Reinf), Topo Corrino = hunter_seeker (sem alvo -> vai para Reinforcements!)
+    const rigged = {
+      ...base,
+      botDecks: {
+        ...base.botDecks,
+        harkonnenDeck: ['sandmasters', 'forced_recruitment'],
+        corrinoDeck: ['hunter_seeker', 'hope_clouds_observation'],
+      },
+    };
+
+    const resolved = startAndAutoResolveMentat(rigged, zeroRng);
+    expect(resolved.activeMentat?.queue).toHaveLength(2);
+    expect(resolved.activeMentat?.queue[0]?.status).toBe('APPLIED');
+    expect(
+      (resolved.activeMentat?.queue[0]?.appliedStepsPt?.length ?? 0),
+    ).toBeGreaterThan(0);
+    // Hunter-Seeker sem líder no setor foi enviada automaticamente ao Reinforcements Deck!
+    expect(resolved.activeMentat?.queue[1]?.status).toBe(
+      'SENT_TO_REINFORCEMENTS',
+    );
+    expect(resolved.botDecks.reinforcementsDeck).toContain('hunter_seeker');
   });
 });
