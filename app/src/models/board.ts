@@ -91,9 +91,25 @@ export interface AreaBoardState {
   readonly sietchRank: 1 | 2 | 3;
 }
 
+export type FamilyAtomicsTargetId =
+  | 'splintered-rock'
+  | 'hole-in-the-rock'
+  | 'rimwall-west';
+
+export interface FamilyAtomicsOptionSpec {
+  readonly id: FamilyAtomicsTargetId;
+  readonly nameEn: string;
+  readonly exposedPlateauIds: readonly string[];
+  readonly exposedPlateauNamesPt: readonly string[];
+  readonly breachedBorders: readonly (readonly [string, string])[];
+  readonly summaryPt: string;
+}
+
 export interface BoardState {
   readonly areas: Readonly<Record<string, AreaBoardState>>;
   readonly airZones: Readonly<Record<AirZoneId, AirVehicleType>>;
+  /** Token de Family Atomics detonado permanentemente sobre o tabuleiro (1x por partida) */
+  readonly familyAtomicsTarget?: FamilyAtomicsTargetId | null | undefined;
 }
 
 export interface DecisionArrow {

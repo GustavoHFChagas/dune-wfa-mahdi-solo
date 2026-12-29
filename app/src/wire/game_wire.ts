@@ -178,6 +178,12 @@ export const airVehicleWireSchema = z
   ])
   .nullable();
 
+export const familyAtomicsTargetWireSchema = z.enum([
+  'splintered-rock',
+  'hole-in-the-rock',
+  'rimwall-west',
+]);
+
 export const boardStateWireSchema = z.object({
   areas: z.record(z.string(), areaBoardStateWireSchema),
   airZones: z.object({
@@ -190,6 +196,7 @@ export const boardStateWireSchema = z.object({
     AZ_CENTRAL_S: airVehicleWireSchema,
     AZ_CENTRAL_W: airVehicleWireSchema,
   }),
+  familyAtomicsTarget: familyAtomicsTargetWireSchema.nullable().optional(),
 });
 
 export const botPlanningDecksWireSchema = z.object({
@@ -320,6 +327,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(13),
     z.literal(14),
     z.literal(15),
+    z.literal(16),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),

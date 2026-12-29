@@ -5,8 +5,11 @@ import {
   type AirZoneSpec,
   type AreaBoardState,
   type BoardState,
+  type FamilyAtomicsOptionSpec,
+  type FamilyAtomicsTargetId,
   type MapAreaSpec,
   type MapSectorId,
+  type TerrainType,
 } from '../models/board';
 import type { LegionComposition, SectorId, SietchId } from '../models/game';
 import {
@@ -189,6 +192,119 @@ export function isDesertTerrain(terrain: MapAreaSpec['terrain']): boolean {
   return terrain === 'DESERT' || terrain === 'DEEP_DESERT';
 }
 
+/**
+ * Especificação oficial dos 3 tokens de Family Atomics (Rulebook págs. 29–30).
+ * Rimwall West também rompe as 2 bordas vermelhas intransponíveis (rimwall-west <-> s1-4 / s1-5).
+ */
+export const FAMILY_ATOMICS_OPTIONS: readonly FamilyAtomicsOptionSpec[] = [
+  {
+    id: 'splintered-rock',
+    nameEn: 'Splintered Rock',
+    exposedPlateauIds: ['hagga-basin'],
+    exposedPlateauNamesPt: ['Hagga Basin'],
+    breachedBorders: [],
+    summaryPt:
+      'Splintered Rock vira Deserto (aceita Wormsigns e Sandworms) e expõe Hagga Basin a Coriolis Storms e ataques de Sandworms.',
+  },
+  {
+    id: 'hole-in-the-rock',
+    nameEn: 'Hole in the Rock',
+    exposedPlateauIds: ['imperial-basin'],
+    exposedPlateauNamesPt: ['Imperial Basin'],
+    breachedBorders: [],
+    summaryPt:
+      'Hole in the Rock vira Deserto (aceita Wormsigns e Sandworms) e expõe Imperial Basin a Coriolis Storms e ataques de Sandworms.',
+  },
+  {
+    id: 'rimwall-west',
+    nameEn: 'Rimwall West',
+    exposedPlateauIds: ['imperial-basin', 'arrakeen'],
+    exposedPlateauNamesPt: ['Imperial Basin', 'Arrakeen'],
+    breachedBorders: [
+      ['rimwall-west', 's1-4'],
+      ['rimwall-west', 's1-5'],
+    ],
+    summaryPt:
+      'Rimwall West vira Deserto, rompe a Shield Wall intransponível para S1-4 e S1-5, e expõe Imperial Basin e Arrakeen a Coriolis Storms e ataques de Sandworms.',
+  },
+] as const;
+
+export function getFamilyAtomicsOptionSpec(
+  target: FamilyAtomicsTargetId,
+): FamilyAtomicsOptionSpec {
+  return (
+    FAMILY_ATOMICS_OPTIONS.find((opt) => opt.id === target) ??
+    FAMILY_ATOMICS_OPTIONS[0]!
+  );
+}
+
+/**
+ * Retorna o terreno efetivo da área considerando Family Atomics
+ * (a área de Montanha detonada passa a ser DESERT permanentemente).
+ */
+export function getEffectiveAreaTerrain(
+  area: MapAreaSpec,
+  board?: Pick<BoardState, 'familyAtomicsTarget'>,
+): TerrainType {
+  if (board?.familyAtomicsTarget === area.id) {
+    return 'DESERT';
+  }
+  return area.terrain;
+}
+
+/**
+ * Retorna os vizinhos terrestres efetivos de uma área considerando brechas de Family Atomics
+ * (Rimwall West detonada abre passagem terrestre direta com s1-4 e s1-5).
+ */
+export function getEffectiveAreaNeighbors(
+  areaId: string,
+  board?: Pick<BoardState, 'familyAtomicsTarget'>,
+): readonly string[] {
+  const spec = ARRAKIS_AREA_BY_ID[areaId];
+  if (!spec) return [];
+  if (board?.familyAtomicsTarget !== 'rimwall-west') {
+    return spec.neighbors;
+  }
+  const extra: string[] = [];
+  if (areaId === 'rimwall-west') {
+    if (!spec.neighbors.includes('s1-4')) extra.push('s1-4');
+    if (!spec.neighbors.includes('s1-5')) extra.push('s1-5');
+  } else if (areaId === 's1-4' || areaId === 's1-5') {
+    if (!spec.neighbors.includes('rimwall-west')) extra.push('rimwall-west');
+  }
+  return extra.length > 0 ? [...spec.neighbors, ...extra] : spec.neighbors;
+}
+
+/**
+ * Retorna as bordas vermelhas intransponíveis ativas no tabuleiro
+ * (remove rimwall-west <-> s1-4 e rimwall-west <-> s1-5 se Rimwall West foi detonada).
+ */
+export function getEffectiveImpassableBorders(
+  board?: Pick<BoardState, 'familyAtomicsTarget'>,
+): readonly (readonly [string, string])[] {
+  if (board?.familyAtomicsTarget !== 'rimwall-west') {
+    return ARRAKIS_IMPASSABLE_BORDERS;
+  }
+  return ARRAKIS_IMPASSABLE_BORDERS.filter(
+    ([a, b]) =>
+      !(
+        (a === 'rimwall-west' && (b === 's1-4' || b === 's1-5')) ||
+        (b === 'rimwall-west' && (a === 's1-4' || a === 's1-5'))
+      ),
+  );
+}
+
+/**
+ * Retorna os IDs dos Platôs Centrais expostos permanentemente por Family Atomics.
+ */
+export function getExposedCentralPlateauIds(
+  board?: Pick<BoardState, 'familyAtomicsTarget'>,
+): readonly string[] {
+  const target = board?.familyAtomicsTarget;
+  if (!target) return [];
+  return getFamilyAtomicsOptionSpec(target).exposedPlateauIds;
+}
+
 export function isAreaEmpty(
   area: MapAreaSpec,
   areaState: AreaBoardState,
@@ -288,5 +404,5 @@ export function createInitialBoardState(): BoardState {
     AZ_CENTRAL_W: null,
   };
 
-  return { areas, airZones };
+  return { areas, airZones, familyAtomicsTarget: null };
 }
