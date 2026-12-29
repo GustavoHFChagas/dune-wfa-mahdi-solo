@@ -91,4 +91,67 @@ describe('bot_card_executor (Auto-execução de Cartas do Bot no Mapa de 101 Ár
     );
     expect(totalSard).toBe(2);
   });
+
+  it('executa automaticamente movimento composto em Arsunt Legion, Troop Carriers, Hope Clouds Observation e Hunter-Seeker', () => {
+    const base = createInitialGameSession(deterministicRng);
+
+    // 1. Arsunt Legion: reforça Arsunt E move automaticamente a legião rumo ao Target Sietch
+    const arsuntPreview = previewBotCardExecution('arsunt_legion', base)!;
+    expect(arsuntPreview.canAutoApply).toBe(true);
+    expect(arsuntPreview.appliedStepsPt.length).toBeGreaterThanOrEqual(2);
+    expect(
+      arsuntPreview.appliedStepsPt.some((s) => s.includes('Moveu Legião de Arsunt')),
+    ).toBe(true);
+
+    // 2. Troop Carriers: transporta tropas de Settlement para outra legião com espaço
+    const troopPreview = previewBotCardExecution('troop_carriers', base)!;
+    expect(troopPreview.canAutoApply).toBe(true);
+    expect(
+      troopPreview.appliedStepsPt.some((s) => s.includes('Troop Carriers:')),
+    ).toBe(true);
+
+    // 3. Hope Clouds Observation: embaralha a carta de Prescience revelada de maior valor
+    const withPrescience = {
+      ...base,
+      atreides: {
+        ...base.atreides,
+        revealedPrescience: ['stunted_worms' as const, 'dew_collectors' as const],
+      },
+    };
+    const hopePreview = previewBotCardExecution(
+      'hope_clouds_observation',
+      withPrescience,
+    )!;
+    expect(hopePreview.canAutoApply).toBe(true);
+    expect(hopePreview.proposedSession.atreides.revealedPrescience).toEqual([
+      'dew_collectors',
+    ]);
+
+    // 4. Hunter-Seeker: remove Named Leader Atreides no mesmo setor de uma Legião Harkonnen
+    const withNamedInCentralNe = {
+      ...base,
+      board: {
+        ...base.board,
+        areas: {
+          ...base.board.areas,
+          's5-3': {
+            ...base.board.areas['s5-3']!,
+            atreidesLegion: {
+              ...EMPTY_LEGION_COMPOSITION,
+              regularUnits: 1,
+              namedLeaders: 1,
+            },
+          },
+        },
+      },
+    };
+    const hsPreview = previewBotCardExecution(
+      'hunter_seeker',
+      withNamedInCentralNe,
+    )!;
+    expect(hsPreview.canAutoApply).toBe(true);
+    expect(
+      hsPreview.proposedSession.board.areas['s5-3']?.atreidesLegion?.namedLeaders,
+    ).toBe(0);
+  });
 });

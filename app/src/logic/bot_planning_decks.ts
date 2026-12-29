@@ -395,6 +395,14 @@ export function startAutomatedMentat(
         cardId: draw.cardId,
         deck: side,
         status: 'SET_ASIDE_HAWAT',
+        appliedStepsPt: [
+          `Separada automaticamente no contador Hawat's Scheming (${hawatCount}/3).`,
+          ...(hawatCount >= 2
+            ? [
+                'Thufir Hawat removido permanentemente → Gaius Helen Mohiam entrou em jogo!',
+              ]
+            : []),
+        ],
       });
     } else {
       queue.push({
@@ -479,17 +487,26 @@ export function resolveMentatQueueCard(
   })();
 
   let workingSession = session;
+  let recordedAppliedSteps: readonly string[] | undefined;
+  let recordedManualFollowUp: readonly string[] | undefined;
+  let recordedCombatTrigger: MentatDrawnCardItem['combatTrigger'];
 
   if (action === 'APPLY_ON_MAP') {
     const preview = previewBotCardExecution(item.cardId, workingSession);
     if (preview && preview.canAutoApply) {
       workingSession = preview.proposedSession;
+      recordedAppliedSteps = preview.appliedStepsPt;
+      recordedManualFollowUp = preview.manualFollowUpPt;
+      recordedCombatTrigger = preview.combatTrigger;
     } else {
       workingSession = appendMatchLog(
         workingSession,
         'BOT_CARD',
         `Mentat · "${cardName}" marcada como aplicada.`,
       );
+      recordedAppliedSteps = preview?.appliedStepsPt ?? [];
+      recordedManualFollowUp = preview?.manualFollowUpPt ?? [];
+      recordedCombatTrigger = preview?.combatTrigger;
     }
     const pushed = pushCardToFactionDiscard(
       workingSession.botDecks,
@@ -516,6 +533,7 @@ export function resolveMentatQueueCard(
       'BOT_CARD',
       `Mentat · "${cardName}" resolvida na mesa e descartada.`,
     );
+    recordedAppliedSteps = ['Marcada como resolvida manualmente na mesa física.'];
   } else {
     // Regra Solo C: se nenhuma parte da carta puder ser resolvida, vai para o Reinforcements Deck!
     const nextReinforcements = [
@@ -537,12 +555,29 @@ export function resolveMentatQueueCard(
       'BOT_CARD',
       `Mentat · "${cardName}" sem efeito → enviada ao Reinforcements Deck (${nextReinforcements.length} cartas).`,
     );
+    recordedAppliedSteps = [
+      `Sem efeito aplicável no mapa → enviada ao Reinforcements Deck (total ${workingSession.reinforcementsDeckCount} carta(s)).`,
+    ];
   }
 
   const nextStatus =
     action === 'SEND_TO_REINFORCEMENTS' ? 'SENT_TO_REINFORCEMENTS' : 'APPLIED';
   let nextQueue: MentatDrawnCardItem[] = activeMentat.queue.map((q) =>
-    q.instanceId === instanceId ? { ...q, status: nextStatus } : q,
+    q.instanceId === instanceId
+      ? {
+          ...q,
+          status: nextStatus,
+          ...(recordedAppliedSteps && recordedAppliedSteps.length > 0
+            ? { appliedStepsPt: recordedAppliedSteps }
+            : {}),
+          ...(recordedManualFollowUp && recordedManualFollowUp.length > 0
+            ? { manualFollowUpPt: recordedManualFollowUp }
+            : {}),
+          ...(recordedCombatTrigger
+            ? { combatTrigger: recordedCombatTrigger }
+            : {}),
+        }
+      : q,
   );
 
   // Regra de Cadeia (Solo p. 40): compra automaticamente +1 carta do deck oposto!
@@ -608,4 +643,62 @@ export function resolveMentatQueueCard(
       queue: nextQueue,
     },
   };
+}
+
+/**
+ * Resolve automaticamente todas as cartas PENDENTES da fila Mentat (incluindo eventuais
+ * cartas encadeadas "+1 Planning card"):
+ * - Cartas com efeito aplicável no mapa → APPLY_ON_MAP
+ * - Cartas sem alvo/efeito válido no mapa (ex.: Hunter-Seeker sem líder no setor) → SEND_TO_REINFORCEMENTS (Regra Solo C)
+ * - Cartas que dependem exclusivamente de estado físico da mesa (ex.: Reports of Traitors — dado House físico) permanecem PENDING com instrução clara.
+ */
+export function resolveAllPendingMentatCards(
+  session: GameSession,
+  nextInt: (maxExclusive: number) => number,
+): GameSession {
+  let working = session;
+  const skippedIds = new Set<string>();
+
+  for (let guard = 0; guard < 12; guard += 1) {
+    const queue = working.activeMentat?.queue ?? [];
+    const nextPending = queue.find(
+      (q) => q.status === 'PENDING' && !skippedIds.has(q.instanceId),
+    );
+    if (!nextPending) break;
+
+    const preview = previewBotCardExecution(nextPending.cardId, working);
+    if (preview?.canAutoApply) {
+      working = resolveMentatQueueCard(
+        working,
+        nextPending.instanceId,
+        'APPLY_ON_MAP',
+        nextInt,
+      );
+    } else if (nextPending.cardId === 'reports_of_traitors') {
+      // Depende do jogador verificar fisicamente se tem dado House não gasto
+      skippedIds.add(nextPending.instanceId);
+    } else {
+      working = resolveMentatQueueCard(
+        working,
+        nextPending.instanceId,
+        'SEND_TO_REINFORCEMENTS',
+        nextInt,
+      );
+    }
+  }
+
+  return working;
+}
+
+/**
+ * Execução completa em 1 toque da Ação MENTAT: sorteia as cartas corretas
+ * (Regular 2 / Thufir 3 / Mohiam 3), aplica tudo que é automático no Mapa (inclusive cadeias),
+ * roteia cartas sem efeito para Reinforcements Deck e mantém o relatório completo visível.
+ */
+export function startAndAutoResolveMentat(
+  session: GameSession,
+  nextInt: (maxExclusive: number) => number,
+): GameSession {
+  const started = startAutomatedMentat(session, nextInt);
+  return resolveAllPendingMentatCards(started, nextInt);
 }

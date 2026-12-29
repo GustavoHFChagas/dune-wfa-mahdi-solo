@@ -33,6 +33,7 @@ import {
   type BotDeckMode,
   type GameSession,
   type HarkonnenNamedLeader,
+  type MentatCombatTrigger,
   type PlanningDeckSide,
   type WizardFlowId,
 } from '../../../models/game';
@@ -57,11 +58,15 @@ interface BotTurnTabProps {
   }>;
   readonly onSetBotDeckMode: (mode: BotDeckMode) => void;
   readonly onRunAutomatedMentat: () => void;
+  readonly onRunAndAutoResolveMentat: () => void;
+  readonly onResolveAllPendingMentat: () => void;
   readonly onResolveMentatCard: (
     instanceId: string,
     action: MentatResolveAction,
   ) => void;
   readonly onClearActiveMentat: () => void;
+  readonly onStartMentatCombat: (trigger: MentatCombatTrigger) => void;
+  readonly onOpenMap: () => void;
   readonly onRecordDiscard: (side: PlanningDeckSide) => void;
   readonly onSetHawatCount: (count: number) => void;
   readonly onToggleSpentLeader: (leader: HarkonnenNamedLeader) => void;
@@ -89,8 +94,12 @@ export function BotTurnTab({
   onVoluntaryRevealReinforcement,
   onSetBotDeckMode,
   onRunAutomatedMentat,
+  onRunAndAutoResolveMentat,
+  onResolveAllPendingMentat,
   onResolveMentatCard,
   onClearActiveMentat,
+  onStartMentatCombat,
+  onOpenMap,
   onRecordDiscard,
   onSetHawatCount,
   onToggleSpentLeader,
@@ -202,11 +211,11 @@ export function BotTurnTab({
                 {session.lastRolledDie === 'MENTAT' && (
                   <button
                     type="button"
-                    onClick={onRunAutomatedMentat}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/80 bg-purple-950/70 px-3 py-1.5 text-xs font-bold text-purple-100 hover:bg-purple-900/70"
+                    onClick={onRunAndAutoResolveMentat}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/80 bg-emerald-950/70 px-3 py-1.5 text-xs font-bold text-emerald-100 hover:bg-emerald-900/70"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                    Sortear Cartas Mentat Agora
+                    Sortear &amp; Aplicar Mentat no Mapa
                   </button>
                 )}
               </div>
@@ -309,9 +318,13 @@ export function BotTurnTab({
         onAdjustReinforcements={onAdjustReinforcements}
         onVoluntaryRevealReinforcement={onVoluntaryRevealReinforcement}
         onRunAutomatedMentat={onRunAutomatedMentat}
+        onRunAndAutoResolveMentat={onRunAndAutoResolveMentat}
+        onResolveAllPendingMentat={onResolveAllPendingMentat}
         onResolveMentatCard={onResolveMentatCard}
         onClearActiveMentat={onClearActiveMentat}
         onRecordDiscard={onRecordDiscard}
+        onStartMentatCombat={onStartMentatCombat}
+        onOpenMap={onOpenMap}
       />
 
       {/* Resolvedor de Cartas do Bot (36 Planning Cards) */}
