@@ -207,6 +207,16 @@ export const botPlanningDecksWireSchema = z.object({
   corrinoDiscard: z.array(z.string()),
 });
 
+export const mentatCombatTriggerWireSchema = z.object({
+  attackerAreaId: z.string().min(1),
+  attackerAreaName: z.string().min(1),
+  defenderAreaId: z.string().min(1),
+  defenderAreaName: z.string().min(1),
+  isSurpriseAttack: z.boolean(),
+  noSietchContinueHit: z.boolean().optional(),
+  labelPt: z.string(),
+});
+
 export const mentatDrawnCardWireSchema = z.object({
   instanceId: z.string().min(1),
   cardId: z.string().min(1),
@@ -218,6 +228,9 @@ export const mentatDrawnCardWireSchema = z.object({
     'SET_ASIDE_HAWAT',
   ]),
   chainedFrom: z.string().optional(),
+  appliedStepsPt: z.array(z.string()).optional(),
+  manualFollowUpPt: z.array(z.string()).optional(),
+  combatTrigger: mentatCombatTriggerWireSchema.optional(),
 });
 
 export const mentatResolutionWireSchema = z.object({
@@ -328,6 +341,7 @@ export const gameSessionWireSchema = z.object({
     z.literal(14),
     z.literal(15),
     z.literal(16),
+    z.literal(17),
   ]),
   id: z.string().min(1),
   round: z.number().int().min(1),

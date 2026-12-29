@@ -7,27 +7,35 @@ import type {
   CardExecutionPreview,
   GameSession,
   LegionComposition,
+  MentatCombatTrigger,
+  SietchId,
 } from '../models/game';
 import {
   ARRAKIS_AREAS,
   ARRAKIS_AREA_BY_ID,
   SIETCH_AREA_ID_BY_SIETCH,
   countLegionUnits,
+  getEffectiveAreaNeighbors,
   getEffectiveAreaTerrain,
+  hasAnyAtreidesForces,
   hasAnyHarkonnenForces,
   isAreaEmpty,
   isAreaFreeForHarkonnen,
   isDesertTerrain,
 } from './arrakis_map';
+import { getPrescienceCardSpec, removeRevealedPrescienceCard } from './atreides_prescience';
 import { getBotCardById } from './bot_cards_catalog';
 import {
   planAirVehiclesPlacement,
   planHarvestersPlacement,
 } from './bot_vehicles';
-import { calculateCombatPower } from './combat_power';
+import { calculateCombatPower, compareCombatPower } from './combat_power';
 import { getHarkonnenStackingLimit } from './imperium_bans';
 import { appendMatchLog } from './match_log';
-import { computeAreaDistance } from './pathfinding';
+import {
+  computeAreaDistance,
+  findBestMoveStepTowardsTarget,
+} from './pathfinding';
 import { applyBeneGesseritGain, setHawatSchemingCount } from './round_engine';
 
 const VILLAGE_IDS = [
@@ -162,6 +170,323 @@ function pickBestHarkonnenLegionArea(
   return candidates[0] ?? null;
 }
 
+function mergeHarkonnenMove(
+  destination: LegionComposition | null,
+  incoming: LegionComposition,
+  stackingLimit: number,
+): {
+  readonly mergedDest: LegionComposition;
+  readonly leftoverOrigin: LegionComposition | null;
+  readonly unitsMoved: number;
+} {
+  const dest = destination ?? EMPTY_LEGION_COMPOSITION;
+  const freeSlots = Math.max(0, stackingLimit - countLegionUnits(dest));
+
+  const moveS = Math.min(incoming.specialEliteUnits, freeSlots);
+  let slotsLeft = freeSlots - moveS;
+  const moveE = Math.min(incoming.eliteUnits, slotsLeft);
+  slotsLeft -= moveE;
+  const moveR = Math.min(incoming.regularUnits, slotsLeft);
+  slotsLeft -= moveR;
+  const moveT = Math.min(incoming.deploymentTokens, slotsLeft);
+
+  const remS = incoming.specialEliteUnits - moveS;
+  const remE = incoming.eliteUnits - moveE;
+  const remR = incoming.regularUnits - moveR;
+  const remT = incoming.deploymentTokens - moveT;
+  const hasLeftover = remS + remE + remR + remT > 0;
+
+  return {
+    unitsMoved: moveS + moveE + moveR + moveT,
+    mergedDest: {
+      regularUnits: dest.regularUnits + moveR,
+      eliteUnits: dest.eliteUnits + moveE,
+      specialEliteUnits: dest.specialEliteUnits + moveS,
+      deploymentTokens: dest.deploymentTokens + moveT,
+      genericLeaders: dest.genericLeaders + incoming.genericLeaders,
+      namedLeaders: dest.namedLeaders + incoming.namedLeaders,
+    },
+    leftoverOrigin: hasLeftover
+      ? {
+          regularUnits: remR,
+          eliteUnits: remE,
+          specialEliteUnits: remS,
+          deploymentTokens: remT,
+          genericLeaders: 0,
+          namedLeaders: 0,
+        }
+      : null,
+  };
+}
+
+function findBestAdjacentAttackFrom(
+  board: BoardState,
+  originId: string,
+  destroyedSietches: readonly SietchId[],
+): {
+  readonly targetAreaId: string;
+  readonly targetName: string;
+  readonly isSietch: boolean;
+  readonly cpDiff: number;
+} | null {
+  const originState = board.areas[originId];
+  const harkLegion = originState?.harkonnenLegion;
+  if (!harkLegion || countLegionUnits(harkLegion) === 0) return null;
+
+  const harkPower = calculateCombatPower(harkLegion);
+  const candidates: {
+    readonly targetAreaId: string;
+    readonly targetName: string;
+    readonly isSietch: boolean;
+    readonly sietchRank: number;
+    readonly cpDiff: number;
+  }[] = [];
+
+  for (const nId of getEffectiveAreaNeighbors(originId, board)) {
+    const nSpec = ARRAKIS_AREA_BY_ID[nId];
+    const nState = board.areas[nId];
+    if (!nSpec || !nState) continue;
+
+    const isLiveSietch =
+      nSpec.sietchId !== undefined &&
+      !destroyedSietches.includes(nSpec.sietchId);
+    const hasEnemy = hasAnyAtreidesForces(nState);
+    if (!isLiveSietch && !hasEnemy) continue;
+
+    const defender = nState.atreidesLegion ?? EMPTY_LEGION_COMPOSITION;
+    if (compareCombatPower(harkLegion, defender) <= 0) continue;
+
+    const defPower = calculateCombatPower(defender);
+    candidates.push({
+      targetAreaId: nId,
+      targetName: nSpec.name,
+      isSietch: isLiveSietch,
+      sietchRank: isLiveSietch ? nState.sietchRank : 0,
+      cpDiff: harkPower.basePower - defPower.basePower,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.isSietch !== b.isSietch) return a.isSietch ? -1 : 1;
+    if (b.sietchRank !== a.sietchRank) return b.sietchRank - a.sietchRank;
+    if (b.cpDiff !== a.cpDiff) return b.cpDiff - a.cpDiff;
+    return a.targetAreaId.localeCompare(b.targetAreaId);
+  });
+
+  const best = candidates[0];
+  return best
+    ? {
+        targetAreaId: best.targetAreaId,
+        targetName: best.targetName,
+        isSietch: best.isSietch,
+        cpDiff: best.cpDiff,
+      }
+    : null;
+}
+
+function executeSingleLegionMove(
+  board: BoardState,
+  fromId: string,
+  destId: string,
+  stackingLimit: number,
+  usedOrniZone: keyof BoardState['airZones'] | null,
+): {
+  readonly board: BoardState;
+  readonly moved: boolean;
+  readonly stepText: string;
+} {
+  const fromSpec = ARRAKIS_AREA_BY_ID[fromId];
+  const destSpec = ARRAKIS_AREA_BY_ID[destId];
+  const fromState = board.areas[fromId];
+  const destState = board.areas[destId];
+  if (!fromSpec || !destSpec || !fromState?.harkonnenLegion || !destState) {
+    return { board, moved: false, stepText: '' };
+  }
+
+  const { mergedDest, leftoverOrigin, unitsMoved } = mergeHarkonnenMove(
+    destState.harkonnenLegion,
+    fromState.harkonnenLegion,
+    stackingLimit,
+  );
+  if (
+    unitsMoved === 0 &&
+    fromState.harkonnenLegion.genericLeaders === 0 &&
+    fromState.harkonnenLegion.namedLeaders === 0
+  ) {
+    return { board, moved: false, stepText: '' };
+  }
+
+  const leftSettlement =
+    fromSpec.settlement !== undefined &&
+    !fromState.settlementDestroyed &&
+    leftoverOrigin === null;
+
+  const updatedOriginLegion: LegionComposition | null = leftSettlement
+    ? { ...EMPTY_LEGION_COMPOSITION, deploymentTokens: 2 }
+    : leftoverOrigin;
+
+  const nextAirZones = usedOrniZone
+    ? { ...board.airZones, [usedOrniZone]: null }
+    : board.airZones;
+
+  const nextBoard: BoardState = {
+    ...board,
+    airZones: nextAirZones,
+    areas: {
+      ...board.areas,
+      [fromId]: { ...fromState, harkonnenLegion: updatedOriginLegion },
+      [destId]: { ...destState, harkonnenLegion: mergedDest },
+    },
+  };
+
+  const orniSuffix = usedOrniZone ? ` via Ornithopter (${usedOrniZone})` : '';
+  const settleSuffix = leftSettlement
+    ? ' (+2 Deployment Tokens deixados no Settlement)'
+    : '';
+  return {
+    board: nextBoard,
+    moved: true,
+    stepText: `Moveu Legião de ${fromSpec.name} → ${destSpec.name}${orniSuffix}${settleSuffix}.`,
+  };
+}
+
+function moveUpToNHarkonnenLegions(
+  board: BoardState,
+  targetAreaId: string,
+  destroyedSietches: readonly SietchId[],
+  stackingLimit: number,
+  maxMoves: number,
+  options?: {
+    readonly requireSardaukar?: boolean;
+    readonly fixedOriginId?: string;
+    readonly preferAdjacentToAtreides?: boolean;
+    readonly preferAdjacentToAtreidesNamedLeader?: boolean;
+  },
+): {
+  readonly board: BoardState;
+  readonly steps: readonly string[];
+  readonly lastDestinationId: string | null;
+} {
+  let workingBoard = board;
+  const steps: string[] = [];
+  const movedDestIds = new Set<string>();
+  let usedOrni = false;
+  let lastDestinationId: string | null = null;
+
+  const candidateOrigins = options?.fixedOriginId
+    ? [options.fixedOriginId]
+    : ARRAKIS_AREAS.filter((area) => {
+        const st = workingBoard.areas[area.id];
+        if (!hasAnyHarkonnenForces(st)) return false;
+        if (
+          options?.requireSardaukar &&
+          (st?.harkonnenLegion?.specialEliteUnits ?? 0) <= 0
+        ) {
+          return false;
+        }
+        return true;
+      })
+        .sort((a, b) => {
+          const dA = computeAreaDistance(
+            a.id,
+            targetAreaId,
+            workingBoard,
+            destroyedSietches,
+            true,
+          );
+          const dB = computeAreaDistance(
+            b.id,
+            targetAreaId,
+            workingBoard,
+            destroyedSietches,
+            true,
+          );
+          if (dA !== dB) return dA - dB;
+          return (
+            calculateCombatPower(workingBoard.areas[b.id]!.harkonnenLegion!)
+              .tieBreakerPower -
+            calculateCombatPower(workingBoard.areas[a.id]!.harkonnenLegion!)
+              .tieBreakerPower
+          );
+        })
+        .map((a) => a.id);
+
+  for (const originId of candidateOrigins) {
+    if (steps.length >= maxMoves) break;
+    if (movedDestIds.has(originId)) continue;
+    const originState = workingBoard.areas[originId];
+    if (!hasAnyHarkonnenForces(originState)) continue;
+
+    // Caso especial: priorizar ficar adjacente a Named Leader / Legião Atreides (Shigawire / Explosive Artillery)
+    let chosenDestId: string | null = null;
+    let chosenOrni: keyof BoardState['airZones'] | null = null;
+
+    if (
+      options?.preferAdjacentToAtreidesNamedLeader ||
+      options?.preferAdjacentToAtreides
+    ) {
+      const freeNeighbors = getEffectiveAreaNeighbors(
+        originId,
+        workingBoard,
+      ).filter((nId) => {
+        const nSpec = ARRAKIS_AREA_BY_ID[nId];
+        const nState = workingBoard.areas[nId];
+        return (
+          nSpec !== undefined &&
+          nState !== undefined &&
+          isAreaFreeForHarkonnen(nSpec, nState, destroyedSietches)
+        );
+      });
+      const hitNeighbor = freeNeighbors.find((candId) =>
+        getEffectiveAreaNeighbors(candId, workingBoard).some((adjId) => {
+          const adjLeg = workingBoard.areas[adjId]?.atreidesLegion;
+          if (!adjLeg || countLegionUnits(adjLeg) === 0) return false;
+          if (options.preferAdjacentToAtreidesNamedLeader) {
+            return adjLeg.namedLeaders > 0;
+          }
+          return true;
+        }),
+      );
+      if (hitNeighbor) {
+        chosenDestId = hitNeighbor;
+      }
+    }
+
+    if (!chosenDestId) {
+      const step = findBestMoveStepTowardsTarget(
+        originId,
+        targetAreaId,
+        workingBoard,
+        destroyedSietches,
+        !usedOrni,
+        stackingLimit,
+      );
+      if (step) {
+        chosenDestId = step.destinationId;
+        chosenOrni = step.usedOrnithopterAirZone;
+      }
+    }
+
+    if (!chosenDestId) continue;
+    const res = executeSingleLegionMove(
+      workingBoard,
+      originId,
+      chosenDestId,
+      stackingLimit,
+      chosenOrni,
+    );
+    if (res.moved) {
+      workingBoard = res.board;
+      if (chosenOrni) usedOrni = true;
+      movedDestIds.add(chosenDestId);
+      lastDestinationId = chosenDestId;
+      steps.push(res.stepText);
+    }
+  }
+
+  return { board: workingBoard, steps, lastDestinationId };
+}
+
 /**
  * Calcula e pré-visualiza a aplicação automática dos efeitos mecânicos de qualquer uma
  * das 36 Planning Cards do Bot diretamente sobre o estado da sessão e do mapa de 101 áreas.
@@ -185,6 +510,7 @@ export function previewBotCardExecution(
   };
   const applied: string[] = [];
   const manual: string[] = [];
+  let combatTrigger: MentatCombatTrigger | undefined;
 
   const liveSettlements = sortByClosestToTarget(
     ARRAKIS_AREAS.filter(
@@ -296,12 +622,40 @@ export function previewBotCardExecution(
         );
         nextSession = { ...nextSession, board: r.board };
         applied.push(
-          `+${r.unitsAdded} unidade(s) (Elite/Regular) + 1 Leader em Arsunt.`,
+          `+${r.unitsAdded} unidade(s) (1 Elite + 1 Regular) + 1 Leader em Arsunt.`,
         );
       }
-      manual.push(
-        'Em seguida, use Strategy no Mapa & Bot para mover ou atacar com a Legião de Arsunt.',
+      const arsuntAttack = findBestAdjacentAttackFrom(
+        nextSession.board,
+        'arsunt',
+        nextSession.destroyedSietches,
       );
+      if (arsuntAttack) {
+        combatTrigger = {
+          attackerAreaId: 'arsunt',
+          attackerAreaName: 'Arsunt',
+          defenderAreaId: arsuntAttack.targetAreaId,
+          defenderAreaName: arsuntAttack.targetName,
+          isSurpriseAttack: false,
+          labelPt: `Ataque de Arsunt → ${arsuntAttack.targetName}`,
+        };
+        manual.push(
+          `Legião de Arsunt ataca ${arsuntAttack.targetName} (CP favorável +${arsuntAttack.cpDiff}) — abra o Combate abaixo!`,
+        );
+      } else {
+        const mv = moveUpToNHarkonnenLegions(
+          nextSession.board,
+          targetAreaId,
+          nextSession.destroyedSietches,
+          sl,
+          1,
+          { fixedOriginId: 'arsunt' },
+        );
+        if (mv.steps.length > 0) {
+          nextSession = { ...nextSession, board: mv.board };
+          applied.push(...mv.steps);
+        }
+      }
       break;
     }
 
@@ -325,7 +679,17 @@ export function previewBotCardExecution(
           `Baron Harkonnen + ${r.unitsAdded} Elite Unit(s) em ${targetSettlement.name}.`,
         );
       }
-      manual.push('Em seguida, mova 1 Legião Harkonnen (Critério A3 no Mapa & Bot).');
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        1,
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
       break;
     }
 
@@ -513,11 +877,26 @@ export function previewBotCardExecution(
             ? `Rabban removido: +${r.unitsAdded} Elite + 1 Leader em ${legArea.name}.`
             : `Beast Rabban + ${r.unitsAdded} Elite em ${legArea.name}.`,
         );
-      }
-      if (!rabbanRemoved) {
-        manual.push(
-          'Resolva imediatamente um Surprise Attack (+1 dado R1) com essa Legião se houver alvo adjacente.',
-        );
+        if (!rabbanRemoved) {
+          const attack = findBestAdjacentAttackFrom(
+            nextSession.board,
+            legArea.id,
+            nextSession.destroyedSietches,
+          );
+          if (attack) {
+            combatTrigger = {
+              attackerAreaId: legArea.id,
+              attackerAreaName: legArea.name,
+              defenderAreaId: attack.targetAreaId,
+              defenderAreaName: attack.targetName,
+              isSurpriseAttack: true,
+              labelPt: `Surprise Attack (+1 R1): ${legArea.name} → ${attack.targetName}`,
+            };
+            manual.push(
+              `Surprise Attack (+1 dado R1) de ${legArea.name} contra ${attack.targetName} — clique em Abrir Combate!`,
+            );
+          }
+        }
       }
       break;
     }
@@ -570,10 +949,39 @@ export function previewBotCardExecution(
           );
           nextSession = { ...nextSession, board: r.board };
           applied.push(`Emperor Shaddam IV adicionado à Legião em ${sardLeg.name}.`);
+          const mv = moveUpToNHarkonnenLegions(
+            nextSession.board,
+            targetAreaId,
+            nextSession.destroyedSietches,
+            sl,
+            1,
+            { fixedOriginId: sardLeg.id },
+          );
+          const legionAreaId = mv.lastDestinationId ?? sardLeg.id;
+          if (mv.steps.length > 0) {
+            nextSession = { ...nextSession, board: mv.board };
+            applied.push(...mv.steps);
+          }
+          const attack = findBestAdjacentAttackFrom(
+            nextSession.board,
+            legionAreaId,
+            nextSession.destroyedSietches,
+          );
+          if (attack) {
+            const areaName = ARRAKIS_AREA_BY_ID[legionAreaId]?.name ?? legionAreaId;
+            combatTrigger = {
+              attackerAreaId: legionAreaId,
+              attackerAreaName: areaName,
+              defenderAreaId: attack.targetAreaId,
+              defenderAreaName: attack.targetName,
+              isSurpriseAttack: true,
+              labelPt: `Surprise Attack (+1 R1): ${areaName} → ${attack.targetName}`,
+            };
+            manual.push(
+              `Surprise Attack (+1 dado R1) de ${areaName} contra ${attack.targetName} — clique em Abrir Combate!`,
+            );
+          }
         }
-        manual.push(
-          'Mova e faça um Surprise Attack (+1 dado R1) com a Legião contendo Emperor Shaddam IV.',
-        );
       }
       break;
     }
@@ -619,7 +1027,17 @@ export function previewBotCardExecution(
       );
       nextSession = { ...nextSession, board: aDecision.proposedBoardState };
       applied.push(aDecision.summary);
-      manual.push('Em seguida, mova 1 Legião Harkonnen (Critério A3 no Mapa & Bot).');
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        1,
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
       break;
     }
 
@@ -683,7 +1101,426 @@ export function previewBotCardExecution(
         ...nextSession,
         board: { ...nextSession.board, areas: nextAreas },
       };
-      manual.push('Em seguida, mova até 2 Legiões contendo Sardaukar (Critério A3).');
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        2,
+        { requireSardaukar: true },
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
+      break;
+    }
+
+    case 'troop_carriers': {
+      const settlementsWithTroops = liveSettlements
+        .filter((s) => hasAnyHarkonnenForces(nextSession.board.areas[s.id]))
+        .sort((a, b) => {
+          const pA = calculateCombatPower(
+            nextSession.board.areas[a.id]!.harkonnenLegion!,
+          ).tieBreakerPower;
+          const pB = calculateCombatPower(
+            nextSession.board.areas[b.id]!.harkonnenLegion!,
+          ).tieBreakerPower;
+          return pB - pA;
+        });
+      const forwardLegions = sortByClosestToTarget(
+        ARRAKIS_AREAS.filter((a) => {
+          const st = nextSession.board.areas[a.id];
+          return (
+            hasAnyHarkonnenForces(st) &&
+            countLegionUnits(st!.harkonnenLegion) < sl
+          );
+        }),
+        nextSession,
+        targetAreaId,
+      );
+      let transferred = false;
+      for (const dest of forwardLegions) {
+        const origin = settlementsWithTroops.find((s) => s.id !== dest.id);
+        if (!origin) continue;
+        const mv = executeSingleLegionMove(
+          nextSession.board,
+          origin.id,
+          dest.id,
+          sl,
+          null,
+        );
+        if (mv.moved) {
+          nextSession = { ...nextSession, board: mv.board };
+          applied.push(`Troop Carriers: ${mv.stepText}`);
+          transferred = true;
+          break;
+        }
+      }
+      if (!transferred) {
+        manual.push(
+          'Nenhuma legião Harkonnen com espaço disponível para receber transporte de Settlement.',
+        );
+      }
+      break;
+    }
+
+    case 'sardaukar_pogrom': {
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        3,
+        { requireSardaukar: true },
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
+      break;
+    }
+
+    case 'sardaukars_manner': {
+      const sardAreas = ARRAKIS_AREAS.filter(
+        (a) =>
+          (nextSession.board.areas[a.id]?.harkonnenLegion?.specialEliteUnits ??
+            0) > 0,
+      );
+      let bestAttack: {
+        origin: MapAreaSpec;
+        targetAreaId: string;
+        targetName: string;
+        isSietch: boolean;
+        cpDiff: number;
+      } | null = null;
+      for (const area of sardAreas) {
+        const atk = findBestAdjacentAttackFrom(
+          nextSession.board,
+          area.id,
+          nextSession.destroyedSietches,
+        );
+        if (
+          atk &&
+          (!bestAttack ||
+            (atk.isSietch && !bestAttack.isSietch) ||
+            atk.cpDiff > bestAttack.cpDiff)
+        ) {
+          bestAttack = { origin: area, ...atk };
+        }
+      }
+      if (bestAttack) {
+        combatTrigger = {
+          attackerAreaId: bestAttack.origin.id,
+          attackerAreaName: bestAttack.origin.name,
+          defenderAreaId: bestAttack.targetAreaId,
+          defenderAreaName: bestAttack.targetName,
+          isSurpriseAttack: true,
+          labelPt: `Surprise Attack (+1 R1): ${bestAttack.origin.name} → ${bestAttack.targetName}`,
+        };
+        applied.push(
+          `Legião com Sardaukar em ${bestAttack.origin.name} declara Surprise Attack (+1 R1) contra ${bestAttack.targetName}.`,
+        );
+        manual.push(
+          `Resolva o Surprise Attack (+1 dado R1) contra ${bestAttack.targetName} clicando em Abrir Combate!`,
+        );
+      } else {
+        const mv = moveUpToNHarkonnenLegions(
+          nextSession.board,
+          targetAreaId,
+          nextSession.destroyedSietches,
+          sl,
+          1,
+          { requireSardaukar: true },
+        );
+        if (mv.steps.length > 0) {
+          nextSession = { ...nextSession, board: mv.board };
+          applied.push(...mv.steps);
+        }
+      }
+      break;
+    }
+
+    case 'killers_without_mercy': {
+      const sardAreas = ARRAKIS_AREAS.filter(
+        (a) =>
+          (nextSession.board.areas[a.id]?.harkonnenLegion?.specialEliteUnits ??
+            0) > 0,
+      );
+      let bestAttack: {
+        origin: MapAreaSpec;
+        targetAreaId: string;
+        targetName: string;
+        isSietch: boolean;
+        cpDiff: number;
+      } | null = null;
+      for (const area of sardAreas) {
+        const atk = findBestAdjacentAttackFrom(
+          nextSession.board,
+          area.id,
+          nextSession.destroyedSietches,
+        );
+        if (
+          atk &&
+          (!bestAttack ||
+            (atk.isSietch && !bestAttack.isSietch) ||
+            atk.cpDiff > bestAttack.cpDiff)
+        ) {
+          bestAttack = { origin: area, ...atk };
+        }
+      }
+      if (bestAttack) {
+        combatTrigger = {
+          attackerAreaId: bestAttack.origin.id,
+          attackerAreaName: bestAttack.origin.name,
+          defenderAreaId: bestAttack.targetAreaId,
+          defenderAreaName: bestAttack.targetName,
+          isSurpriseAttack: false,
+          noSietchContinueHit: true,
+          labelPt: `Ataque Implacável: ${bestAttack.origin.name} → ${bestAttack.targetName}`,
+        };
+        applied.push(
+          `Legião com Sardaukar em ${bestAttack.origin.name} ataca ${bestAttack.targetName} (sem tomar 1 Hit para continuar contra Sietch).`,
+        );
+        manual.push(
+          `Resolva o combate ${bestAttack.origin.name} → ${bestAttack.targetName} clicando em Abrir Combate!`,
+        );
+      }
+      break;
+    }
+
+    case 'i_decide_what_best_serves_his_majesty': {
+      const sardLeg = pickBestHarkonnenLegionArea(nextSession, targetAreaId, true);
+      if (sardLeg) {
+        const r = addHarkonnenPieces(
+          nextSession.board,
+          sardLeg.id,
+          { namedLeaders: 1 },
+          sl,
+        );
+        nextSession = { ...nextSession, board: r.board };
+        applied.push(
+          `Captain Aramsham posicionado na Legião com Sardaukar em ${sardLeg.name}.`,
+        );
+        const atk = findBestAdjacentAttackFrom(
+          nextSession.board,
+          sardLeg.id,
+          nextSession.destroyedSietches,
+        );
+        if (atk) {
+          combatTrigger = {
+            attackerAreaId: sardLeg.id,
+            attackerAreaName: sardLeg.name,
+            defenderAreaId: atk.targetAreaId,
+            defenderAreaName: atk.targetName,
+            isSurpriseAttack: true,
+            labelPt: `Surprise Attack (+1 R1): ${sardLeg.name} → ${atk.targetName}`,
+          };
+          manual.push(
+            `Surprise Attack (+1 dado R1) de ${sardLeg.name} contra ${atk.targetName} — clique em Abrir Combate!`,
+          );
+        } else {
+          const mv = moveUpToNHarkonnenLegions(
+            nextSession.board,
+            targetAreaId,
+            nextSession.destroyedSietches,
+            sl,
+            1,
+            { fixedOriginId: sardLeg.id },
+          );
+          if (mv.steps.length > 0) {
+            nextSession = { ...nextSession, board: mv.board };
+            applied.push(...mv.steps);
+          }
+        }
+      }
+      break;
+    }
+
+    case 'seek_out_the_mahdi': {
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        1,
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
+      manual.push(
+        "Restrição Atreides (próximo turno): você NÃO pode posicionar/deploy Paul nem mover/atacar com uma Legião contendo Paul (ou Paul-Muad'Dib)!",
+      );
+      break;
+    }
+
+    case 'explosive_artillery': {
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        1,
+        { preferAdjacentToAtreides: true },
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
+      const adjAtreides = ARRAKIS_AREAS.filter((area) => {
+        const st = nextSession.board.areas[area.id];
+        if (!hasAnyAtreidesForces(st)) return false;
+        return getEffectiveAreaNeighbors(area.id, nextSession.board).some((nId) =>
+          hasAnyHarkonnenForces(nextSession.board.areas[nId]),
+        );
+      }).sort(
+        (a, b) =>
+          calculateCombatPower(nextSession.board.areas[b.id]!.atreidesLegion!)
+            .tieBreakerPower -
+          calculateCombatPower(nextSession.board.areas[a.id]!.atreidesLegion!)
+            .tieBreakerPower,
+      );
+      const artTarget = adjAtreides[0];
+      if (artTarget) {
+        manual.push(
+          `Ataque Especial de Artilharia contra sua Legião em ${artTarget.name}: role 4 Combat Dice (Espada e Especial = 1 Hit cada, sem contra-ataque)!`,
+        );
+      } else {
+        manual.push(
+          'Nenhuma Legião Atreides adjacente a Harkonnen para o disparo de Artilharia.',
+        );
+      }
+      break;
+    }
+
+    case 'shigawire': {
+      const mv = moveUpToNHarkonnenLegions(
+        nextSession.board,
+        targetAreaId,
+        nextSession.destroyedSietches,
+        sl,
+        1,
+        { requireSardaukar: true, preferAdjacentToAtreidesNamedLeader: true },
+      );
+      if (mv.steps.length > 0) {
+        nextSession = { ...nextSession, board: mv.board };
+        applied.push(...mv.steps);
+      }
+      const originAfterMove = mv.lastDestinationId;
+      if (originAfterMove) {
+        const victimAreaId = getEffectiveAreaNeighbors(
+          originAfterMove,
+          nextSession.board,
+        ).find(
+          (nId) =>
+            (nextSession.board.areas[nId]?.atreidesLegion?.namedLeaders ?? 0) > 0,
+        );
+        if (victimAreaId) {
+          const vState = nextSession.board.areas[victimAreaId]!;
+          const vLeg = vState.atreidesLegion!;
+          nextSession = {
+            ...nextSession,
+            board: {
+              ...nextSession.board,
+              areas: {
+                ...nextSession.board.areas,
+                [victimAreaId]: {
+                  ...vState,
+                  atreidesLegion: {
+                    ...vLeg,
+                    namedLeaders: Math.max(0, vLeg.namedLeaders - 1),
+                  },
+                },
+              },
+            },
+          };
+          const vName = ARRAKIS_AREA_BY_ID[victimAreaId]?.name ?? victimAreaId;
+          applied.push(
+            `Shigawire: 1 Named Leader Atreides em ${vName} removido do mapa → Regeneration Tank!`,
+          );
+          manual.push(
+            `Coloque seu Named Leader que estava em ${vName} no Regeneration Tank Atreides (prioridade: Paul → Jessica → maior Combat Strip).`,
+          );
+        }
+      }
+      break;
+    }
+
+    case 'hunter_seeker': {
+      const harkSectors = new Set(
+        ARRAKIS_AREAS.filter((a) =>
+          hasAnyHarkonnenForces(nextSession.board.areas[a.id]),
+        ).flatMap((a) =>
+          a.isAllCentral
+            ? ['CENTRAL_NW', 'CENTRAL_NE', 'CENTRAL_SE', 'CENTRAL_SW']
+            : [a.sector],
+        ),
+      );
+      const victimArea = ARRAKIS_AREAS.find((a) => {
+        const st = nextSession.board.areas[a.id];
+        if ((st?.atreidesLegion?.namedLeaders ?? 0) <= 0) return false;
+        const areaSectors = a.isAllCentral
+          ? ['CENTRAL_NW', 'CENTRAL_NE', 'CENTRAL_SE', 'CENTRAL_SW']
+          : [a.sector];
+        return areaSectors.some((sec) => harkSectors.has(sec));
+      });
+      if (victimArea) {
+        const vState = nextSession.board.areas[victimArea.id]!;
+        const vLeg = vState.atreidesLegion!;
+        nextSession = {
+          ...nextSession,
+          board: {
+            ...nextSession.board,
+            areas: {
+              ...nextSession.board.areas,
+              [victimArea.id]: {
+                ...vState,
+                atreidesLegion: {
+                  ...vLeg,
+                  namedLeaders: Math.max(0, vLeg.namedLeaders - 1),
+                },
+              },
+            },
+          },
+        };
+        applied.push(
+          `Hunter-Seeker: 1 Named Leader Atreides em ${victimArea.name} removido do mapa → Regeneration Tank!`,
+        );
+        manual.push(
+          `Envie o Named Leader Atreides de ${victimArea.name} para o Regeneration Tank na mesa.`,
+        );
+      }
+      break;
+    }
+
+    case 'hope_clouds_observation': {
+      const revealed = nextSession.atreides.revealedPrescience;
+      if (revealed.length > 0) {
+        const ranked = [...revealed].sort((a, b) => {
+          const sa = getPrescienceCardSpec(a).advance;
+          const sb = getPrescienceCardSpec(b).advance;
+          const sumA = sa.kwisatzHaderach + sa.sandDwellers + sa.jihad;
+          const sumB = sb.kwisatzHaderach + sb.sandDwellers + sb.jihad;
+          return sumB - sumA;
+        });
+        const pickedId = ranked[0]!;
+        const pickedSpec = getPrescienceCardSpec(pickedId);
+        nextSession = {
+          ...nextSession,
+          atreides: removeRevealedPrescienceCard(nextSession.atreides, pickedId),
+        };
+        applied.push(
+          `Carta de Prescience "${pickedSpec.titleEn}" removida da linha revelada e embaralhada de volta no deck!`,
+        );
+      }
+      break;
+    }
+
+    case 'reports_of_traitors': {
+      manual.push(
+        'Jogador Atreides: se você tiver 1 Action Die ainda não usado com face House, descarte-o neste round! Caso NÃO tenha nenhum dado House sobrando, clique em "Sem Efeito → Reinforcements".',
+      );
       break;
     }
 
@@ -705,10 +1542,11 @@ export function previewBotCardExecution(
     canAutoApply: applied.length > 0,
     summaryPt:
       applied.length > 0
-        ? `${applied.length} efeito(s) mecânico(s) pronto(s) para aplicar automaticamente.`
-        : 'Carta de resolução tática na mesa — registra descarte e histórico.',
+        ? applied.join(' ')
+        : manual[0] ?? 'Carta sem efeito aplicável no mapa atual — pode enviar ao Reinforcements Deck.',
     appliedStepsPt: applied,
     manualFollowUpPt: manual,
+    ...(combatTrigger ? { combatTrigger } : {}),
     proposedSession: nextSession,
   };
 }

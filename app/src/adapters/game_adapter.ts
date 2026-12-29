@@ -43,7 +43,7 @@ const DEFAULT_ATREIDES_STATE: AtreidesState = {
 
 export function sessionModelToWire(model: GameSession): GameSessionWire {
   return {
-    schemaVersion: 16,
+    schemaVersion: 17,
     id: model.id,
     round: model.round,
     phase: model.phase,
@@ -85,6 +85,15 @@ export function sessionModelToWire(model: GameSession): GameSessionWire {
             deck: item.deck,
             status: item.status,
             ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+            ...(item.appliedStepsPt
+              ? { appliedStepsPt: [...item.appliedStepsPt] }
+              : {}),
+            ...(item.manualFollowUpPt
+              ? { manualFollowUpPt: [...item.manualFollowUpPt] }
+              : {}),
+            ...(item.combatTrigger
+              ? { combatTrigger: { ...item.combatTrigger } }
+              : {}),
           })),
         }
       : null,
@@ -240,6 +249,15 @@ export function trySessionWireToModel(
             deck: item.deck,
             status: item.status,
             ...(item.chainedFrom ? { chainedFrom: item.chainedFrom } : {}),
+            ...(item.appliedStepsPt
+              ? { appliedStepsPt: [...item.appliedStepsPt] }
+              : {}),
+            ...(item.manualFollowUpPt
+              ? { manualFollowUpPt: [...item.manualFollowUpPt] }
+              : {}),
+            ...(item.combatTrigger
+              ? { combatTrigger: { ...item.combatTrigger } }
+              : {}),
           })),
         }
       : null,

@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  CheckCircle2,
   Layers,
+  MapPin,
   Shuffle,
   Sparkles,
+  Swords,
   Wand2,
   X,
 } from 'lucide-react';
@@ -13,6 +16,7 @@ import type { GameController } from '../../../controllers/game_controller';
 import type {
   BotDeckMode,
   GameSession,
+  MentatCombatTrigger,
   PlanningDeckSide,
 } from '../../../models/game';
 
@@ -31,12 +35,16 @@ interface BotMentatAutoPanelProps {
     readonly reasonPt: string;
   }>;
   readonly onRunAutomatedMentat: () => void;
+  readonly onRunAndAutoResolveMentat: () => void;
+  readonly onResolveAllPendingMentat: () => void;
   readonly onResolveMentatCard: (
     instanceId: string,
     action: MentatResolveAction,
   ) => void;
   readonly onClearActiveMentat: () => void;
   readonly onRecordDiscard: (side: PlanningDeckSide) => void;
+  readonly onStartMentatCombat: (trigger: MentatCombatTrigger) => void;
+  readonly onOpenMap: () => void;
 }
 
 export function BotMentatAutoPanel({
@@ -46,9 +54,13 @@ export function BotMentatAutoPanel({
   onAdjustReinforcements,
   onVoluntaryRevealReinforcement,
   onRunAutomatedMentat,
+  onRunAndAutoResolveMentat,
+  onResolveAllPendingMentat,
   onResolveMentatCard,
   onClearActiveMentat,
   onRecordDiscard,
+  onStartMentatCombat,
+  onOpenMap,
 }: BotMentatAutoPanelProps) {
   const [revealFeedback, setRevealFeedback] = useState<{
     readonly ok: boolean;
@@ -266,19 +278,35 @@ export function BotMentatAutoPanel({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onRunAutomatedMentat}
-          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-stone-950 hover:bg-amber-500 transition"
-        >
-          <Sparkles className="h-4 w-4" />
-          Sortear &amp; Resolver Mentat (Automático)
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onRunAndAutoResolveMentat}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-stone-950 hover:bg-emerald-500 transition"
+          >
+            <Wand2 className="h-4 w-4" />
+            Sortear &amp; Aplicar Tudo no Mapa (1 Toque)
+          </button>
+          <button
+            type="button"
+            onClick={onRunAutomatedMentat}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2.5 text-xs font-bold text-stone-950 hover:bg-amber-500 transition"
+          >
+            <Sparkles className="h-4 w-4" />
+            Sortear &amp; Resolver Mentat (Automático)
+          </button>
+        </div>
+        <p className="text-[11px] text-stone-400">
+          <strong>1 Toque</strong> sorteia, aplica todas as cartas (e cadeias) automaticamente no Mapa e exibe abaixo o relatório exato para você replicar na mesa.
+        </p>
       </div>
 
-      {/* Fila Interativa de Cartas Sorteadas pelo Mentat */}
+      {/* Fila Interativa & Relatório de Mesa do Mentat */}
       {activeMentat && (
-        <div className="rounded-xl border border-amber-500/60 bg-stone-950/95 p-3.5 space-y-3">
+        <div
+          data-testid="mentat-resolution-queue"
+          className="rounded-xl border border-amber-500/60 bg-stone-950/95 p-3.5 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
@@ -288,23 +316,43 @@ export function BotMentatAutoPanel({
                 {activeMentat.modeLabelPt}
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={onClearActiveMentat}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-stone-300 hover:bg-stone-800"
-            >
-              {pendingCount === 0 ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  Concluir Mentat
-                </>
-              ) : (
-                <>
-                  <X className="h-3.5 w-3.5" />
-                  Limpar
-                </>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onResolveAllPendingMentat}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-stone-950 hover:bg-emerald-500"
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                  Aplicar Tudo no Mapa
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={onOpenMap}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-700/70 bg-amber-950/50 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/50"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                Ver no Mapa
+              </button>
+              <button
+                type="button"
+                onClick={onClearActiveMentat}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-stone-300 hover:bg-stone-800"
+              >
+                {pendingCount === 0 ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    Concluir Mentat
+                  </>
+                ) : (
+                  <>
+                    <X className="h-3.5 w-3.5" />
+                    Limpar
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2.5">
@@ -326,13 +374,27 @@ export function BotMentatAutoPanel({
                       ? { label: 'Separada (Hawat)', cls: 'border-purple-600/70 bg-purple-950/60 text-purple-200' }
                       : { label: '→ Reinforcements', cls: 'border-sky-700/70 bg-sky-950/60 text-sky-200' };
 
+              const appliedSteps =
+                item.status === 'PENDING'
+                  ? (preview?.appliedStepsPt ?? [])
+                  : (item.appliedStepsPt ?? []);
+              const manualSteps =
+                item.status === 'PENDING'
+                  ? (preview?.manualFollowUpPt ?? [])
+                  : (item.manualFollowUpPt ?? []);
+              const combatTrigger =
+                item.status === 'PENDING'
+                  ? preview?.combatTrigger
+                  : item.combatTrigger;
+
               return (
                 <div
                   key={item.instanceId}
+                  data-testid={`mentat-card-${index}`}
                   className={`rounded-xl border p-3 space-y-2 ${
                     item.status === 'PENDING'
-                      ? 'border-amber-700/60 bg-stone-900/80'
-                      : 'border-stone-800 bg-stone-950/70 opacity-75'
+                      ? 'border-amber-700/60 bg-stone-900/85'
+                      : 'border-emerald-900/50 bg-stone-900/65'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -369,10 +431,50 @@ export function BotMentatAutoPanel({
 
                   <p className="text-xs text-stone-200">{card.summaryPt}</p>
 
-                  {item.status === 'SET_ASIDE_HAWAT' && (
-                    <p className="rounded-lg border border-purple-700/60 bg-purple-950/40 px-2.5 py-1.5 text-[11px] text-purple-200">
-                      Separada automaticamente no contador Hawat&apos;s Scheming ({session.hawatSchemingCount}/3).
-                    </p>
+                  {/* Relatório explícito do que o Bot fez (ou fará) no Mapa */}
+                  {appliedSteps.length > 0 && (
+                    <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/35 px-3 py-2 space-y-1">
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        {item.status === 'PENDING'
+                          ? 'O que o Bot vai aplicar automaticamente no Mapa:'
+                          : 'Já aplicado pelo Bot no Mapa (repita na sua mesa):'}
+                      </p>
+                      <ul className="space-y-0.5 text-[11px] text-emerald-100 list-disc list-inside">
+                        {appliedSteps.map((step, sIdx) => (
+                          <li key={`${item.instanceId}-a-${sIdx}`}>{step}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Ação / Atenção na Mesa para o Jogador */}
+                  {manualSteps.length > 0 && (
+                    <div className="rounded-lg border border-amber-700/60 bg-amber-950/35 px-3 py-2 space-y-1">
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        Atenção / Sua ação na mesa física:
+                      </p>
+                      <ul className="space-y-0.5 text-[11px] text-amber-100 list-disc list-inside">
+                        {manualSteps.map((step, mIdx) => (
+                          <li key={`${item.instanceId}-m-${mIdx}`}>{step}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Atalho direto para abrir a Calculadora de Combate se a carta disparou ataque */}
+                  {combatTrigger && (
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onStartMentatCombat(combatTrigger)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600"
+                      >
+                        <Swords className="h-3.5 w-3.5" />
+                        Abrir Combate na Calculadora ({combatTrigger.labelPt})
+                      </button>
+                    </div>
                   )}
 
                   {item.status === 'PENDING' && (
@@ -382,24 +484,12 @@ export function BotMentatAutoPanel({
                           {alerts.map((alert) => (
                             <p
                               key={alert}
-                              className="flex items-start gap-1.5 rounded-lg border border-amber-700/50 bg-amber-950/35 px-2.5 py-1 text-[11px] text-amber-200"
+                              className="flex items-start gap-1.5 rounded-lg border border-stone-700 bg-stone-950/70 px-2.5 py-1 text-[11px] text-stone-300"
                             >
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-400" />
                               <span>{alert}</span>
                             </p>
                           ))}
-                        </div>
-                      )}
-
-                      <ol className="list-decimal list-inside space-y-1 text-[11px] text-stone-300">
-                        {card.soloStepsPt.map((stepText) => (
-                          <li key={stepText}>{stepText}</li>
-                        ))}
-                      </ol>
-
-                      {preview && (
-                        <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-2.5 py-1.5 text-[11px] text-emerald-200">
-                          <strong>Prévia no Mapa:</strong> {preview.summaryPt}
                         </div>
                       )}
 
